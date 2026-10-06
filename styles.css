@@ -1,0 +1,340 @@
+/* YouTube Playlist Sorter - Pastel Theme v2.0 */
+@import url('https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;700&display=swap');
+
+:root {
+  /* Pastel Dark Theme (Default) - Catppuccin inspired */
+  --yt-bg: #1e1e2e;          /* Base dark */
+  --yt-surface: #313244;     /* Card bg */
+  --yt-text: #cdd6f4;        /* Soft white */
+  --yt-subtext: #a6adc8;     /* Gray */
+  
+  --yt-primary: #ffffffa9;     /* Pastel Pink */
+  --yt-secondary: #89b4fa;   /* Pastel Blue */
+  --yt-accent: #cba6f7;      /* Pastel Purple */
+  --yt-success: #a6e3a1;     /* Pastel Green */
+  --yt-warn: #fab387;        /* Pastel Orange */
+  
+  --yt-shadow: rgba(0, 0, 0, 0.3);
+  --yt-radius: 16px;
+}
+
+[data-theme="light"] {
+  /* Pastel Light Theme */
+  --yt-bg: #eff1f5;          /* Base light */
+  --yt-surface: #ffffff;     /* White card */
+  --yt-text: #4c4f69;        /* Dark text */
+  --yt-subtext: #6c6f85;     /* Gray text */
+  
+  --yt-primary: #8839ef;     /* Purple */
+  --yt-secondary: #1e66f5;   /* Blue */
+  --yt-accent: #f4f4f4;      /* white */
+  
+  --yt-shadow: rgba(0, 0, 0, 0.1);
+}
+
+#yt-sorter-panel {
+  position: fixed !important;
+  bottom: 30px !important;
+  right: 30px !important;
+  z-index: 2147483647 !important;
+  
+  width: 280px;
+  background: var(--yt-bg);
+  color: var(--yt-text);
+  font-family: 'Outfit', sans-serif !important;
+  border-radius: var(--yt-radius);
+  box-shadow: 0 10px 40px var(--yt-shadow);
+  border: 2px solid rgba(255, 255, 255, 0.05);
+  
+  display: flex !important;
+  flex-direction: column;
+  overflow: hidden;
+  height: fit-content !important; /* Fix empty space */
+  max-height: 90vh;
+  
+  /* Fix stretching: Only animate non-layout properties */
+  transition: opacity 0.3s ease, transform 0.3s ease, box-shadow 0.3s ease;
+  opacity: 1 !important;
+  visibility: visible !important;
+  
+  /* Glassmorphism effect */
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+/* Header */
+.yt-sorter-header {
+  padding: 16px;
+  background: var(--yt-surface);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+  cursor: grab;
+}
+
+.yt-sorter-header:active {
+  cursor: grabbing;
+}
+
+.yt-sorter-header h3 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--yt-text);
+  letter-spacing: 0.5px;
+}
+
+.actions {
+  display: flex;
+  gap: 8px;
+}
+
+/* Buttons */
+.icon-btn {
+  background: transparent;
+  border: none;
+  color: var(--yt-subtext);
+  cursor: pointer;
+  font-size: 16px;
+  padding: 4px;
+  border-radius: 8px;
+  transition: all 0.2s;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.icon-btn:hover {
+  background: rgba(255,255,255,0.1);
+  color: var(--yt-text);
+}
+
+/* Content Area */
+.yt-sorter-content {
+  padding: 12px 12px 6px 12px; /* Reduced bottom padding */
+  display: flex;
+  flex-direction: column;
+  gap: 10px; /* Slightly tighter gap */
+}
+
+/* Stats Row */
+.stats {
+  display: flex;
+  justify-content: space-between;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--yt-subtext);
+  background: var(--yt-surface);
+  padding: 8px 12px;
+  border-radius: 8px;
+}
+
+/* Base Button Style */
+.yt-btn {
+  border: none;
+  padding: 8px 12px; /* Slightly reduced padding */
+  border-radius: 8px; /* Slightly reduced radius */
+  font-family: inherit;
+  font-weight: 600;
+  font-size: 13px;
+  cursor: pointer;
+  transition: transform 0.1s, filter 0.2s;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  color: var(--yt-bg); 
+}
+
+.yt-btn:hover {
+  transform: translateY(-2px);
+  filter: brightness(1.1);
+}
+
+.yt-btn:active {
+  transform: translateY(0);
+}
+
+/* Button Variants */
+.btn-primary {
+  background: var(--yt-primary);
+  color: #1a1b26;
+}
+
+.btn-secondary {
+  background: var(--yt-secondary);
+  color: #1a1b26;
+}
+
+.btn-accent {
+  background: var(--yt-accent);
+  color: #1a1b26;
+}
+
+/* Increased specificity to override base color */
+button.yt-btn.btn-outline {
+  background: transparent;
+  border: 1px solid rgba(255,255,255,0.2);
+  color: var(--yt-text); /* Fix: Use text color (whiteish) */
+}
+
+button.yt-btn.btn-outline:hover {
+  border-color: var(--yt-primary);
+  color: var(--yt-primary);
+  background: rgba(255,255,255,0.05); /* Subtle background on hover */
+}
+
+.wide {
+  width: 100%;
+}
+
+.btn-warn {
+  background: var(--yt-warn);
+  color: #1a1b26;
+}
+
+.btn-warn:hover {
+  filter: brightness(1.1);
+}
+
+/* Filter Input */
+.filter-row {
+  display: flex;
+  gap: 8px;
+}
+
+.filter-input {
+  flex: 1;
+  background: var(--yt-surface);
+  border: 1px solid rgba(255,255,255,0.1);
+  padding: 8px 12px;
+  border-radius: 8px;
+  color: var(--yt-text);
+  font-family: inherit;
+  font-size: 13px;
+  outline: none;
+  transition: all 0.2s;
+}
+
+.filter-input:focus {
+  border-color: var(--yt-primary);
+  background: var(--yt-bg);
+}
+
+/* Improve native spin buttons visual */
+.filter-input {
+  color-scheme: dark; /* Fix "white blob" in dark mode */
+}
+[data-theme="light"] .filter-input {
+  color-scheme: light;
+}
+
+.filter-row {
+  display: flex;
+  gap: 8px;
+  height: 42px; /* Fixed height for consistent look */
+}
+
+/* Vertical text centering for input */
+.filter-input {
+  flex: 1;
+  height: 100%;
+  box-sizing: border-box;
+}
+
+/* Stacked buttons container */
+.filter-buttons {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 32px; /* Compact width */
+  height: 100%;
+}
+
+#yt-filter-go, #yt-filter-x {
+  flex: 1; /* Each takes 50% height */
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  line-height: 1;
+  border-radius: 4px;
+}
+
+#yt-filter-x {
+  border-color: rgba(255, 99, 71, 0.4);
+  color: #ffaa99;
+}
+
+#yt-filter-x:hover {
+  background: rgba(255, 99, 71, 0.15);
+  border-color: #ff6347;
+  color: #ff6347;
+}
+
+/* Grid Layout for Sort Buttons */
+.grid-2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px; /* Tighter gap */
+}
+
+/* Collapsed State */
+#yt-sorter-panel.collapsed {
+  width: 56px;
+  height: 56px;
+  border-radius: 28px;
+  padding: 0;
+  background: var(--yt-primary);
+  border: none;
+}
+
+#yt-sorter-panel.collapsed .yt-sorter-content,
+#yt-sorter-panel.collapsed h3,
+#yt-sorter-panel.collapsed #yt-theme {
+  display: none !important;
+}
+
+#yt-sorter-panel.collapsed .yt-sorter-header {
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  background: transparent;
+  justify-content: center;
+  border: none;
+  cursor: pointer;
+}
+
+#yt-sorter-panel.collapsed .icon-btn {
+  color: #1a1b26;
+  font-size: 24px;
+  width: 100%;
+  height: 100%;
+}
+
+/* Toast Notification (Updated Style) */
+.yt-toast {
+  position: fixed;
+  bottom: 100px;
+  right: 30px;
+  background: var(--yt-surface);
+  color: var(--yt-text);
+  padding: 12px 20px;
+  border-radius: 12px;
+  box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  z-index: 2147483647;
+  border-left: 4px solid var(--yt-success);
+  transform: translateX(120%);
+  transition: transform 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+}
+
+.yt-toast.visible {
+  transform: translateX(0);
+}
