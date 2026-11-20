@@ -1,0 +1,44 @@
+# Archivos de entorno y configuración local
+.env
+.env.local
+.env.*.local
+*.local
+
+# Dependencias y paquetes
+node_modules/
+package-lock.json
+pnpm-lock.yaml
+yarn.lock
+
+# Archivos de sistema operativo y editores
+.DS_Store
+Thumbs.db
+desktop.ini
+
+.vscode/
+.idea/
+*.sublime-project
+*.sublime-workspace
+*.swp
+*.swo
+*~
+
+# Logs y depuración
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+*.log
+
+# Temporales de compilación o empaquetado de extensiones
+dist/
+build/
+out/
+*.zip
+*.crx
+*.pem
+
+# Archivos de prueba y scratch temporales
+temp/
+tmp/
+*.tmp
+simulation/test_output.html

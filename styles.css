@@ -1,340 +1,378 @@
-/* YouTube Playlist Sorter - Pastel Theme v2.0 */
-@import url('https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;700&display=swap');
+/* YouTube Playlist Sorter v5.0 — YouTube Native Theme */
 
-:root {
-  /* Pastel Dark Theme (Default) - Catppuccin inspired */
-  --yt-bg: #1e1e2e;          /* Base dark */
-  --yt-surface: #313244;     /* Card bg */
-  --yt-text: #cdd6f4;        /* Soft white */
-  --yt-subtext: #a6adc8;     /* Gray */
-  
-  --yt-primary: #ffffffa9;     /* Pastel Pink */
-  --yt-secondary: #89b4fa;   /* Pastel Blue */
-  --yt-accent: #cba6f7;      /* Pastel Purple */
-  --yt-success: #a6e3a1;     /* Pastel Green */
-  --yt-warn: #fab387;        /* Pastel Orange */
-  
-  --yt-shadow: rgba(0, 0, 0, 0.3);
-  --yt-radius: 16px;
+/* ========== Theme Variables (YouTube's actual palette) ========== */
+#yt-sorter-panel {
+  --yts-bg: #282828;
+  --yts-surface: #3f3f3f;
+  --yts-text: #f1f1f1;
+  --yts-text-sec: #aaaaaa;
+  --yts-accent: #3ea6ff;
+  --yts-border: rgba(255, 255, 255, 0.1);
+  --yts-hover: rgba(255, 255, 255, 0.08);
+  --yts-active: rgba(255, 255, 255, 0.16);
+  --yts-danger: #ff4e45;
+  --yts-radius: 12px;
+  --yts-radius-sm: 8px;
+  --yts-font: "Roboto", "Arial", sans-serif;
 }
 
-[data-theme="light"] {
-  /* Pastel Light Theme */
-  --yt-bg: #eff1f5;          /* Base light */
-  --yt-surface: #ffffff;     /* White card */
-  --yt-text: #4c4f69;        /* Dark text */
-  --yt-subtext: #6c6f85;     /* Gray text */
-  
-  --yt-primary: #8839ef;     /* Purple */
-  --yt-secondary: #1e66f5;   /* Blue */
-  --yt-accent: #f4f4f4;      /* white */
-  
-  --yt-shadow: rgba(0, 0, 0, 0.1);
+#yt-sorter-panel[data-theme="light"] {
+  --yts-bg: #ffffff;
+  --yts-surface: #f2f2f2;
+  --yts-text: #0f0f0f;
+  --yts-text-sec: #606060;
+  --yts-accent: #065fd4;
+  --yts-border: rgba(0, 0, 0, 0.1);
+  --yts-hover: rgba(0, 0, 0, 0.05);
+  --yts-active: rgba(0, 0, 0, 0.1);
+  --yts-danger: #cc0000;
 }
 
+/* ========== Panel Container ========== */
 #yt-sorter-panel {
   position: fixed !important;
-  bottom: 30px !important;
-  right: 30px !important;
+  bottom: 24px !important;
+  right: 24px !important;
   z-index: 2147483647 !important;
-  
-  width: 280px;
-  background: var(--yt-bg);
-  color: var(--yt-text);
-  font-family: 'Outfit', sans-serif !important;
-  border-radius: var(--yt-radius);
-  box-shadow: 0 10px 40px var(--yt-shadow);
-  border: 2px solid rgba(255, 255, 255, 0.05);
-  
+
+  width: 272px;
+  background: var(--yts-bg) !important;
+  color: var(--yts-text);
+  font-family: var(--yts-font) !important;
+  border-radius: var(--yts-radius);
+  box-shadow: 0 4px 32px rgba(0, 0, 0, 0.35);
+  border: 1px solid var(--yts-border);
+
   display: flex !important;
   flex-direction: column;
   overflow: hidden;
-  height: fit-content !important; /* Fix empty space */
-  max-height: 90vh;
-  
-  /* Fix stretching: Only animate non-layout properties */
-  transition: opacity 0.3s ease, transform 0.3s ease, box-shadow 0.3s ease;
   opacity: 1 !important;
   visibility: visible !important;
-  
-  /* Glassmorphism effect */
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+
+  animation: yts-enter 0.25s ease-out;
 }
 
-/* Header */
-.yt-sorter-header {
-  padding: 16px;
-  background: var(--yt-surface);
+@keyframes yts-enter {
+  from { opacity: 0; transform: translateY(12px) scale(0.97); }
+  to   { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+/* ========== Header ========== */
+.yts-header {
   display: flex;
-  justify-content: space-between;
   align-items: center;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+  justify-content: space-between;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--yts-border);
   cursor: grab;
+  user-select: none;
 }
 
-.yt-sorter-header:active {
-  cursor: grabbing;
-}
+.yts-header:active { cursor: grabbing; }
 
-.yt-sorter-header h3 {
-  margin: 0;
-  font-size: 16px;
-  font-weight: 700;
-  color: var(--yt-text);
-  letter-spacing: 0.5px;
-}
-
-.actions {
-  display: flex;
-  gap: 8px;
-}
-
-/* Buttons */
-.icon-btn {
-  background: transparent;
-  border: none;
-  color: var(--yt-subtext);
-  cursor: pointer;
-  font-size: 16px;
-  padding: 4px;
-  border-radius: 8px;
-  transition: all 0.2s;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.icon-btn:hover {
-  background: rgba(255,255,255,0.1);
-  color: var(--yt-text);
-}
-
-/* Content Area */
-.yt-sorter-content {
-  padding: 12px 12px 6px 12px; /* Reduced bottom padding */
-  display: flex;
-  flex-direction: column;
-  gap: 10px; /* Slightly tighter gap */
-}
-
-/* Stats Row */
-.stats {
-  display: flex;
-  justify-content: space-between;
+.yts-title {
   font-size: 13px;
   font-weight: 500;
-  color: var(--yt-subtext);
-  background: var(--yt-surface);
-  padding: 8px 12px;
-  border-radius: 8px;
+  color: var(--yts-text);
+  letter-spacing: 0.2px;
 }
 
-/* Base Button Style */
-.yt-btn {
+.yts-controls {
+  display: flex;
+  gap: 2px;
+}
+
+/* ========== Icon Buttons (header) ========== */
+.yts-icon-btn {
+  background: transparent;
   border: none;
-  padding: 8px 12px; /* Slightly reduced padding */
-  border-radius: 8px; /* Slightly reduced radius */
-  font-family: inherit;
-  font-weight: 600;
-  font-size: 13px;
+  color: var(--yts-text-sec);
   cursor: pointer;
-  transition: transform 0.1s, filter 0.2s;
+  font-size: 14px;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
-  color: var(--yt-bg); 
+  transition: background 0.15s, color 0.15s;
+  padding: 0;
+  line-height: 1;
 }
 
-.yt-btn:hover {
-  transform: translateY(-2px);
-  filter: brightness(1.1);
+.yts-icon-btn:hover {
+  background: var(--yts-hover);
+  color: var(--yts-text);
 }
 
-.yt-btn:active {
-  transform: translateY(0);
-}
-
-/* Button Variants */
-.btn-primary {
-  background: var(--yt-primary);
-  color: #1a1b26;
-}
-
-.btn-secondary {
-  background: var(--yt-secondary);
-  color: #1a1b26;
-}
-
-.btn-accent {
-  background: var(--yt-accent);
-  color: #1a1b26;
-}
-
-/* Increased specificity to override base color */
-button.yt-btn.btn-outline {
-  background: transparent;
-  border: 1px solid rgba(255,255,255,0.2);
-  color: var(--yt-text); /* Fix: Use text color (whiteish) */
-}
-
-button.yt-btn.btn-outline:hover {
-  border-color: var(--yt-primary);
-  color: var(--yt-primary);
-  background: rgba(255,255,255,0.05); /* Subtle background on hover */
-}
-
-.wide {
-  width: 100%;
-}
-
-.btn-warn {
-  background: var(--yt-warn);
-  color: #1a1b26;
-}
-
-.btn-warn:hover {
-  filter: brightness(1.1);
-}
-
-/* Filter Input */
-.filter-row {
+/* ========== Body ========== */
+.yts-body {
+  padding: 10px 12px 12px;
   display: flex;
-  gap: 8px;
+  flex-direction: column;
+  gap: 9px;
 }
 
-.filter-input {
+/* ========== Stats ========== */
+.yts-stats {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+  color: var(--yts-text-sec);
+  padding: 0 2px;
+}
+
+.yts-dot { opacity: 0.4; }
+
+/* ========== Sort Buttons Grid ========== */
+.yts-sort-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 5px;
+}
+
+.yts-sort-row-sub {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 5px;
+}
+
+.yts-sort-btn {
+  background: var(--yts-surface);
+  border: none;
+  color: var(--yts-text);
+  padding: 7px 4px;
+  border-radius: var(--yts-radius-sm);
+  font-family: var(--yts-font);
+  font-size: 11.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s, transform 0.1s;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  white-space: nowrap;
+  line-height: 1;
+}
+
+.yts-sort-btn:hover { background: var(--yts-active); }
+.yts-sort-btn:active { transform: scale(0.96); }
+
+/* Active sort indicator */
+.yts-sort-btn.active {
+  background: var(--yts-accent) !important;
+  color: #0f0f0f !important;
+  font-weight: 600;
+}
+#yt-sorter-panel[data-theme="light"] .yts-sort-btn.active {
+  color: #ffffff !important;
+}
+
+/* ========== Filter Row ========== */
+.yts-filter {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.yts-filter-label {
+  font-size: 11px;
+  color: var(--yts-text-sec);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.yts-filter-input {
   flex: 1;
-  background: var(--yt-surface);
-  border: 1px solid rgba(255,255,255,0.1);
-  padding: 8px 12px;
-  border-radius: 8px;
-  color: var(--yt-text);
-  font-family: inherit;
-  font-size: 13px;
+  min-width: 0;
+  background: var(--yts-surface);
+  border: 1px solid transparent;
+  padding: 5px 8px;
+  border-radius: 6px;
+  color: var(--yts-text);
+  font-family: var(--yts-font);
+  font-size: 11.5px;
   outline: none;
-  transition: all 0.2s;
+  transition: border-color 0.15s;
+  color-scheme: dark;
 }
 
-.filter-input:focus {
-  border-color: var(--yt-primary);
-  background: var(--yt-bg);
-}
-
-/* Improve native spin buttons visual */
-.filter-input {
-  color-scheme: dark; /* Fix "white blob" in dark mode */
-}
-[data-theme="light"] .filter-input {
+#yt-sorter-panel[data-theme="light"] .yts-filter-input {
   color-scheme: light;
 }
 
-.filter-row {
-  display: flex;
-  gap: 8px;
-  height: 42px; /* Fixed height for consistent look */
+.yts-filter-input:focus {
+  border-color: var(--yts-accent);
 }
 
-/* Vertical text centering for input */
-.filter-input {
-  flex: 1;
-  height: 100%;
-  box-sizing: border-box;
-}
-
-/* Stacked buttons container */
-.filter-buttons {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  width: 32px; /* Compact width */
-  height: 100%;
-}
-
-#yt-filter-go, #yt-filter-x {
-  flex: 1; /* Each takes 50% height */
-  width: 100%;
-  min-width: 0;
-  padding: 0;
+.yts-filter-btn {
+  background: var(--yts-surface);
+  border: none;
+  color: var(--yts-text-sec);
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 12px;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 12px;
-  line-height: 1;
-  border-radius: 4px;
-}
-
-#yt-filter-x {
-  border-color: rgba(255, 99, 71, 0.4);
-  color: #ffaa99;
-}
-
-#yt-filter-x:hover {
-  background: rgba(255, 99, 71, 0.15);
-  border-color: #ff6347;
-  color: #ff6347;
-}
-
-/* Grid Layout for Sort Buttons */
-.grid-2 {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 6px; /* Tighter gap */
-}
-
-/* Collapsed State */
-#yt-sorter-panel.collapsed {
-  width: 56px;
-  height: 56px;
-  border-radius: 28px;
+  transition: background 0.15s, color 0.15s;
   padding: 0;
-  background: var(--yt-primary);
-  border: none;
+  flex-shrink: 0;
 }
 
-#yt-sorter-panel.collapsed .yt-sorter-content,
-#yt-sorter-panel.collapsed h3,
-#yt-sorter-panel.collapsed #yt-theme {
+.yts-filter-btn:hover {
+  background: var(--yts-active);
+  color: var(--yts-text);
+}
+
+.yts-filter-btn.yts-clear { color: var(--yts-danger); }
+.yts-filter-btn.yts-clear:hover {
+  background: rgba(255, 78, 69, 0.15);
+}
+
+/* ========== Action Buttons (Load / Undo / Reset) ========== */
+.yts-actions {
+  display: flex;
+  gap: 5px;
+}
+
+.yts-action-btn {
+  flex: 1;
+  background: var(--yts-surface);
+  border: none;
+  color: var(--yts-text);
+  padding: 7px 6px;
+  border-radius: var(--yts-radius-sm);
+  font-family: var(--yts-font);
+  font-size: 11.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 0.15s, transform 0.1s, opacity 0.15s;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  line-height: 1;
+}
+
+.yts-action-btn:hover:not(:disabled) { background: var(--yts-active); }
+.yts-action-btn:active:not(:disabled) { transform: scale(0.96); }
+
+.yts-action-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.yts-action-btn.yts-undo {
+  flex: 0 0 32px;
+  color: var(--yts-text-sec);
+  padding: 7px 0;
+}
+
+.yts-action-btn.yts-reset {
+  flex: 0 0 32px;
+  color: var(--yts-text-sec);
+  padding: 7px 0;
+}
+
+/* ========== Collapsed State ========== */
+#yt-sorter-panel.collapsed {
+  width: 48px !important;
+  height: 48px !important;
+  border-radius: 50% !important;
+  padding: 0 !important;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45);
+  cursor: pointer;
+  position: fixed !important;
+  transition: transform 0.15s, box-shadow 0.15s;
+}
+
+#yt-sorter-panel.collapsed:hover {
+  transform: scale(1.08);
+  box-shadow: 0 6px 22px rgba(0, 0, 0, 0.55);
+}
+
+#yt-sorter-panel.collapsed .yts-body,
+#yt-sorter-panel.collapsed .yts-title,
+#yt-sorter-panel.collapsed .yts-controls > :not(#yt-min) {
   display: none !important;
 }
 
-#yt-sorter-panel.collapsed .yt-sorter-header {
+#yt-sorter-panel.collapsed .yts-header {
   padding: 0;
   width: 100%;
   height: 100%;
-  background: transparent;
-  justify-content: center;
   border: none;
+  justify-content: center;
+  align-items: center;
   cursor: pointer;
+  position: relative;
 }
 
-#yt-sorter-panel.collapsed .icon-btn {
-  color: #1a1b26;
-  font-size: 24px;
+#yt-sorter-panel.collapsed #yt-min {
   width: 100%;
   height: 100%;
-}
-
-/* Toast Notification (Updated Style) */
-.yt-toast {
-  position: fixed;
-  bottom: 100px;
-  right: 30px;
-  background: var(--yt-surface);
-  color: var(--yt-text);
-  padding: 12px 20px;
-  border-radius: 12px;
-  box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+  font-size: 18px;
+  color: var(--yts-text);
+  border-radius: 50%;
   display: flex;
   align-items: center;
-  gap: 10px;
-  z-index: 2147483647;
-  border-left: 4px solid var(--yt-success);
-  transform: translateX(120%);
-  transition: transform 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+  justify-content: center;
 }
 
-.yt-toast.visible {
-  transform: translateX(0);
+/* Badge en botón colapsado */
+.yts-collapsed-badge {
+  display: none;
+}
+
+#yt-sorter-panel.collapsed .yts-collapsed-badge {
+  display: flex;
+  position: absolute;
+  top: -3px;
+  right: -3px;
+  background: var(--yts-accent);
+  color: #0f0f0f;
+  font-size: 9.5px;
+  font-weight: 700;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 4px;
+  border-radius: 10px;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
+  pointer-events: none;
+}
+
+#yt-sorter-panel[data-theme="light"].collapsed .yts-collapsed-badge {
+  color: #ffffff;
+}
+
+/* ========== Toast (YouTube-native snackbar) ========== */
+.yts-toast {
+  position: fixed;
+  bottom: 80px;
+  right: 24px;
+  background: #323232;
+  color: #f1f1f1;
+  padding: 10px 16px;
+  border-radius: 8px;
+  font-family: "Roboto", "Arial", sans-serif;
+  font-size: 13px;
+  font-weight: 400;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+  z-index: 2147483647;
+  transform: translateY(16px);
+  opacity: 0;
+  transition: transform 0.25s ease, opacity 0.25s ease;
+  pointer-events: none;
+}
+
+.yts-toast.visible {
+  transform: translateY(0);
+  opacity: 1;
 }
