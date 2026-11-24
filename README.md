@@ -3,12 +3,17 @@
 Una extensión moderna, ligera y minimalista para Google Chrome que se integra de forma 100% nativa con la interfaz de YouTube para ordenar, filtrar y organizar cualquier lista de reproducción o cola de vídeos por duración, título alfabético o palabras clave.
 
 ![Chrome Extension](https://img.shields.io/badge/Manifest-V3-red?style=flat-square)
-![Version](https://img.shields.io/badge/Version-2.1.0-blue?style=flat-square)
+![Version](https://img.shields.io/badge/Version-2.2.0-blue?style=flat-square)
 ![License](https://img.shields.io/badge/License-MIT-green?style=flat-square)
 
 ---
 
 ## ✨ Características Principales
+
+* **⚡ Carga Automática al Entrar (Auto-Load Inteligente)**:
+  - Descarga automáticamente la playlist completa nada más entrar para que no tengas que pulsar nada.
+  - Incluye un interruptor **`[✓] Carga automática al entrar`** con memoria persistente para desactivarlo o activarlo en cualquier momento.
+  - Límite de seguridad para no sobrecargar el navegador en listas infinitas.
 
 * **▲▼ Ordenación por Duración**:
   - **Corto primero (▲)**: De menor a mayor duración (segundos a horas).

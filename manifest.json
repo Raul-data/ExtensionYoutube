@@ -2,8 +2,8 @@
   "manifest_version": 3,
   "name": "YouTube Playlist Sorter 2025",
   "short_name": "YT Sorter",
-  "version": "2.1.0",
-  "description": "Ordena playlists de YouTube por duración o título con un panel nativo, minimalista, atajos y Undo.",
+  "version": "2.2.0",
+  "description": "Ordena playlists de YouTube por duración o título con carga automática inteligente, filtros y Undo.",
   "permissions": [
     "storage"
   ],

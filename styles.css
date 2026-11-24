@@ -279,6 +279,69 @@
   padding: 7px 0;
 }
 
+/* ========== Auto Load Option Row ========== */
+.yts-autoload-row {
+  display: flex;
+  align-items: center;
+  padding: 2px 2px 0 2px;
+}
+
+.yts-autoload-label {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 11px;
+  color: var(--yts-text-sec);
+  cursor: pointer;
+  user-select: none;
+  width: 100%;
+}
+
+.yts-autoload-label:hover {
+  color: var(--yts-text);
+}
+
+.yts-autoload-checkbox {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 13px;
+  height: 13px;
+  border: 1px solid var(--yts-text-sec);
+  border-radius: 3px;
+  background: transparent;
+  outline: none;
+  cursor: pointer;
+  position: relative;
+  transition: background 0.15s, border-color 0.15s;
+  flex-shrink: 0;
+  margin: 0;
+}
+
+.yts-autoload-checkbox:checked {
+  background: var(--yts-accent);
+  border-color: var(--yts-accent);
+}
+
+.yts-autoload-checkbox:checked::after {
+  content: "";
+  position: absolute;
+  top: 1px;
+  left: 3.5px;
+  width: 3.5px;
+  height: 6.5px;
+  border: solid #0f0f0f;
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(45deg);
+}
+
+#yt-sorter-panel[data-theme="light"] .yts-autoload-checkbox:checked::after {
+  border-color: #ffffff;
+}
+
+.yts-autoload-text {
+  line-height: 1.2;
+}
+
 /* ========== Collapsed State ========== */
 #yt-sorter-panel.collapsed {
   width: 48px !important;
