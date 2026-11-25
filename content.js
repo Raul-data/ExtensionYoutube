@@ -1,4 +1,4 @@
-// YouTube Playlist Sorter v5.1 — Search by Title/Keywords, Pre-filled 00:00:00, Full Suite
+// YouTube Playlist Sorter v5.2 — Real-time Search, 0-result Fix, CSS-Proof Visibility
 (function () {
   "use strict";
 
@@ -59,11 +59,11 @@
 
   const SELECTORS = {
     playlist: {
-      container: "ytd-playlist-video-list-renderer #contents",
-      item: "ytd-playlist-video-renderer",
+      container: "ytd-playlist-video-list-renderer #contents, ytd-item-section-renderer #contents",
+      item: "ytd-playlist-video-renderer, yt-lockup-view-model",
       continuation: "ytd-continuation-item-renderer",
-      videoLink: "a#thumbnail, a#video-title",
-      title: "#video-title, span#video-title, h3",
+      videoLink: "a#thumbnail, a#video-title, a[href*='/watch?v=']",
+      title: "#video-title, span#video-title, a#video-title, yt-formatted-string#video-title, .yt-lockup-view-model__title, .yt-lockup-metadata-view-model-wiz__title, h3 a, h3",
       duration: [
         "ytd-thumbnail-overlay-time-status-renderer span#text",
         "ytd-thumbnail-overlay-time-status-renderer span",
@@ -76,10 +76,10 @@
     },
     watch: {
       container: "ytd-playlist-panel-renderer #items",
-      item: "ytd-playlist-panel-video-renderer",
+      item: "ytd-playlist-panel-video-renderer, yt-lockup-view-model",
       continuation: "ytd-continuation-item-renderer",
-      videoLink: "a#wc-endpoint, a#thumbnail",
-      title: "#video-title, span#video-title",
+      videoLink: "a#wc-endpoint, a#thumbnail, a[href*='/watch?v=']",
+      title: "#video-title, span#video-title, a#video-title, yt-formatted-string#video-title, .yt-lockup-view-model__title, .yt-lockup-metadata-view-model-wiz__title, h3 a, h3",
       duration: [
         "ytd-thumbnail-overlay-time-status-renderer span#text",
         "ytd-thumbnail-overlay-time-status-renderer span",
@@ -205,6 +205,16 @@
     return `${m}m ${sec > 0 ? sec + "s" : ""}`.trim();
   }
 
+  function escapeHtml(str) {
+    if (!str) return "";
+    return String(str)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#039;");
+  }
+
   /** Safe DOM builder */
   function el(tag, attrs = {}, children = []) {
     const e = document.createElement(tag);
@@ -239,7 +249,7 @@
     // ── Lifecycle ───────────────────────────────────────
 
     init() {
-      console.log("[YT Sorter] v5.1 Initialized");
+      console.log("[YT Sorter] v5.2 Initialized");
 
       window.addEventListener("yt-navigate-finish", () => {
         State.applied = false;
@@ -396,6 +406,11 @@
           }
         }
       });
+
+      // Asegurar que los filtros de visibilidad permanezcan activos tras reordenar
+      if (State.searchQuery || State.timeFilterSeconds > 0) {
+        this.reapplyVisibilityFilters(type, true);
+      }
     }
 
     // ── Storage / Restore ───────────────────────────────
@@ -977,12 +992,26 @@
       }
 
       let title = "";
-      const titleEl = v.querySelector(sel.title);
+      const titleEl =
+        v.querySelector(sel.title) ||
+        v.querySelector(
+          "#video-title, span#video-title, a#video-title, yt-formatted-string#video-title, .yt-lockup-view-model__title, .yt-lockup-metadata-view-model-wiz__title, h3 a, h3",
+        );
       if (titleEl) {
         title =
-          titleEl.textContent?.trim() ||
           titleEl.getAttribute("title")?.trim() ||
+          titleEl.textContent?.trim() ||
+          titleEl.getAttribute("aria-label")?.trim() ||
           "";
+      }
+      if (!title) {
+        const link = v.querySelector("a[href*='watch?v='], a#thumbnail");
+        if (link) {
+          title =
+            link.getAttribute("title")?.trim() ||
+            link.getAttribute("aria-label")?.trim() ||
+            "";
+        }
       }
 
       let vid = null;
@@ -1238,7 +1267,7 @@
      */
     reapplyVisibilityFilters(type, silent = false) {
       const els = this.getVideoElements(type);
-      const query = State.searchQuery || "";
+      const query = (State.searchQuery || "").trim().toLowerCase();
       const maxSeconds = State.timeFilterSeconds || 0;
 
       let visibleCount = 0;
@@ -1248,7 +1277,8 @@
         let matchDuration = true;
 
         if (query) {
-          matchSearch = (d.title || "").toLowerCase().includes(query);
+          const itemTitle = (d.title || "").toLowerCase();
+          matchSearch = itemTitle.includes(query);
         }
 
         if (maxSeconds > 0) {
@@ -1256,12 +1286,44 @@
         }
 
         if (matchSearch && matchDuration) {
-          v.style.display = "";
+          v.style.removeProperty("display");
+          v.classList.remove("yts-video-hidden");
           visibleCount++;
         } else {
-          v.style.display = "none";
+          v.style.setProperty("display", "none", "important");
+          v.classList.add("yts-video-hidden");
         }
       });
+
+      // Manejo de estado vacío / aviso visual en el contenedor
+      const container = document.querySelector(SELECTORS[type]?.container);
+      let emptyNotice = document.getElementById("yts-no-results");
+
+      if (
+        container &&
+        (query || maxSeconds > 0) &&
+        visibleCount === 0 &&
+        els.length > 0
+      ) {
+        if (!emptyNotice) {
+          emptyNotice = document.createElement("div");
+          emptyNotice.id = "yts-no-results";
+          emptyNotice.className = "yts-empty-state";
+          container.appendChild(emptyNotice);
+        }
+        emptyNotice.innerHTML = `
+          <div class="yts-empty-icon">🔍</div>
+          <div class="yts-empty-title">No se encontraron vídeos</div>
+          <div class="yts-empty-desc">${
+            query
+              ? `No hay vídeos que coincidan con "${escapeHtml(query)}"`
+              : "Ningún vídeo cumple con el filtro de tiempo"
+          }</div>
+        `;
+        emptyNotice.style.setProperty("display", "flex", "important");
+      } else if (emptyNotice) {
+        emptyNotice.remove();
+      }
 
       this.updateStats(type);
 
@@ -1341,26 +1403,36 @@
     updateStats(type) {
       const els = this.getVideoElements(type);
       let total = 0,
-        count = 0;
+        visibleCount = 0;
       els.forEach((v) => {
-        if (v.style.display !== "none") {
+        const isHidden =
+          v.classList.contains("yts-video-hidden") ||
+          v.style.display === "none";
+        if (!isHidden) {
           const d = this.extractData(v, type).dur;
           if (d) {
             total += d;
-            count++;
           }
+          visibleCount++;
         }
       });
-      State.itemCount = count;
+      State.itemCount = visibleCount;
 
       const ec = document.getElementById("yt-count");
       const ed = document.getElementById("yt-dur");
-      if (ec) ec.textContent = `${count} vídeos`;
+      if (ec) {
+        if (State.searchQuery || State.timeFilterSeconds > 0) {
+          ec.textContent = `${visibleCount} de ${els.length} vídeos`;
+        } else {
+          ec.textContent = `${visibleCount} vídeos`;
+        }
+      }
       if (ed) ed.textContent = formatDuration(total);
 
       const collapsedBadge = document.getElementById("yt-collapsed-count");
       if (collapsedBadge) {
-        collapsedBadge.textContent = count > 99 ? "99+" : String(count);
+        collapsedBadge.textContent =
+          visibleCount > 99 ? "99+" : String(visibleCount);
       }
     }
 
