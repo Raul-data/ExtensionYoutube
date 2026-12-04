@@ -69,17 +69,25 @@
 
   const SELECTORS = {
     playlist: {
-      container: "ytd-playlist-video-list-renderer #contents",
+      container:
+        "ytd-playlist-video-list-renderer #contents, ytd-two-column-browse-results-renderer #primary yt-item-section-renderer #contents, ytd-two-column-browse-results-renderer #primary ytd-item-section-renderer #contents",
       item: "ytd-playlist-video-renderer, yt-lockup-view-model",
-      continuation: "ytd-continuation-item-renderer",
-      videoLink: "a#thumbnail, a#video-title, a[href*='/watch?v='], a[href*='/shorts/']",
-      title: "#video-title, span#video-title, a#video-title, yt-formatted-string#video-title, .yt-lockup-view-model__title, .yt-lockup-metadata-view-model-wiz__title, .yt-lockup-metadata-view-model__title, h3 a, h3",
+      continuation: "ytd-continuation-item-renderer, yt-continuation-item-renderer",
+      videoLink:
+        "a#thumbnail, a#video-title, a.ytLockupMetadataViewModelTitle, a.ytLockupViewModelContentImage, a[href*='/watch?v='], a[href*='/shorts/']",
+      title:
+        "#video-title, span#video-title, a#video-title, yt-formatted-string#video-title, .ytLockupMetadataViewModelTitle, .yt-lockup-view-model__title, .yt-lockup-metadata-view-model-wiz__title, .yt-lockup-metadata-view-model__title, h3 a, h3",
       duration: [
         "ytd-thumbnail-overlay-time-status-renderer #text",
         "ytd-thumbnail-overlay-time-status-renderer span#text",
+        "ytd-thumbnail-overlay-time-status-renderer .ytBadgeShapeText",
         "ytd-thumbnail-overlay-time-status-renderer .yt-badge-shape__text",
         "ytd-thumbnail-overlay-time-status-renderer span",
         "span.ytd-thumbnail-overlay-time-status-renderer",
+        "yt-thumbnail-badge-view-model .ytBadgeShapeText",
+        "yt-thumbnail-overlay-badge-view-model .ytBadgeShapeText",
+        "badge-shape .ytBadgeShapeText",
+        ".ytBadgeShapeText",
         "ytd-thumbnail .yt-badge-shape__text",
         "ytd-thumbnail .badge-shape-wiz__text",
         "yt-thumbnail-badge-view-model .yt-badge-shape__text",
@@ -92,15 +100,21 @@
     watch: {
       container: "ytd-playlist-panel-renderer #items",
       item: "ytd-playlist-panel-video-renderer, yt-lockup-view-model",
-      continuation: "ytd-continuation-item-renderer",
-      videoLink: "a#wc-endpoint, a#thumbnail, a[href*='/watch?v='], a[href*='/shorts/']",
-      title: "#video-title, span#video-title, a#video-title, yt-formatted-string#video-title, .yt-lockup-view-model__title, .yt-lockup-metadata-view-model-wiz__title, .yt-lockup-metadata-view-model__title, h3 a, h3",
+      continuation: "ytd-continuation-item-renderer, yt-continuation-item-renderer",
+      videoLink:
+        "a#wc-endpoint, a#thumbnail, a.ytLockupMetadataViewModelTitle, a[href*='/watch?v='], a[href*='/shorts/']",
+      title:
+        "#video-title, span#video-title, a#video-title, yt-formatted-string#video-title, .ytLockupMetadataViewModelTitle, .yt-lockup-view-model__title, .yt-lockup-metadata-view-model-wiz__title, .yt-lockup-metadata-view-model__title, h3 a, h3",
       duration: [
         "ytd-thumbnail-overlay-time-status-renderer #text",
         "ytd-thumbnail-overlay-time-status-renderer span#text",
+        "ytd-thumbnail-overlay-time-status-renderer .ytBadgeShapeText",
         "ytd-thumbnail-overlay-time-status-renderer .yt-badge-shape__text",
         "ytd-thumbnail-overlay-time-status-renderer span",
         "span.ytd-thumbnail-overlay-time-status-renderer",
+        "yt-thumbnail-badge-view-model .ytBadgeShapeText",
+        "badge-shape .ytBadgeShapeText",
+        ".ytBadgeShapeText",
         "ytd-thumbnail .yt-badge-shape__text",
         "ytd-thumbnail .badge-shape-wiz__text",
         "yt-thumbnail-badge-view-model .yt-badge-shape__text",
@@ -401,6 +415,7 @@
         (i) =>
           i.querySelector("#video-title") ||
           i.querySelector("span#video-title") ||
+          i.querySelector(".ytLockupMetadataViewModelTitle") ||
           i.textContent.trim().length > 10,
       );
       if (!ready) return;
@@ -452,16 +467,17 @@
 
       const els = this.getVideoElements(type);
       els.forEach((v) => {
+        const row = this.getFlexRow(v, container);
         const id = this.extractData(v, type).id;
         if (id && State.orderMap.has(id)) {
           const expected = String(State.orderMap.get(id));
-          if (v.style.order !== expected) {
-            v.style.setProperty("order", expected, "important");
+          if (row.style.order !== expected) {
+            row.style.setProperty("order", expected, "important");
           }
         } else if (id) {
           const fallback = String(State.orderMap.size + 1000);
-          if (v.style.order !== fallback) {
-            v.style.setProperty("order", fallback, "important");
+          if (row.style.order !== fallback) {
+            row.style.setProperty("order", fallback, "important");
           }
         }
       });
@@ -615,6 +631,8 @@
           container.style.removeProperty("flex-direction");
         }
         this.getVideoElements(t).forEach((v) => {
+          const row = this.getFlexRow(v, container);
+          row.style.removeProperty("order");
           v.style.removeProperty("order");
         });
       } else {
@@ -1022,6 +1040,10 @@
               container.style.removeProperty("flex-direction");
             }
             this.getVideoElements(t).forEach((v) => {
+              const row = this.getFlexRow(v, container);
+              row.style.removeProperty("order");
+              row.style.removeProperty("display");
+              row.classList.remove("yts-video-hidden");
               v.style.removeProperty("order");
               v.style.removeProperty("display");
               v.classList.remove("yts-video-hidden");
@@ -1113,7 +1135,7 @@
 
     getContainer(type) {
       if (type === "playlist") {
-        // Evitar wrappers externos (ytd-item-section-renderer #contents) eligiendo el padre real de los vídeos
+        // 1. Clásico: ytd-playlist-video-list-renderer #contents
         const listRenderers = document.querySelectorAll(
           "ytd-playlist-video-list-renderer #contents",
         );
@@ -1124,10 +1146,13 @@
             return c;
           }
         }
+        // 2. Moderno 2026: yt-lockup-view-model dentro de yt-item-section-renderer / #primary
         const firstItem = document.querySelector(
-          "ytd-playlist-video-list-renderer ytd-playlist-video-renderer, ytd-playlist-video-list-renderer yt-lockup-view-model",
+          "ytd-playlist-video-list-renderer ytd-playlist-video-renderer, ytd-two-column-browse-results-renderer #primary yt-lockup-view-model, ytd-browse yt-lockup-view-model",
         );
-        if (firstItem?.parentElement) return firstItem.parentElement;
+        if (firstItem) {
+          return firstItem.closest("#contents") || firstItem.parentElement;
+        }
         return document.querySelector(SELECTORS.playlist.container);
       }
 
@@ -1156,6 +1181,15 @@
       }
 
       return null;
+    }
+
+    getFlexRow(v, container) {
+      if (!v || !container) return v;
+      let cur = v;
+      while (cur && cur.parentElement && cur.parentElement !== container) {
+        cur = cur.parentElement;
+      }
+      return cur && cur.parentElement === container ? cur : v;
     }
 
     getVideoElements(type) {
@@ -1292,7 +1326,8 @@
 
           State.orderMap = new Map();
           data.forEach((d, i) => {
-            d.el.style.setProperty("order", String(i), "important");
+            const row = this.getFlexRow(d.el, container);
+            row.style.setProperty("order", String(i), "important");
             if (d.id) State.orderMap.set(d.id, i);
           });
         }
@@ -1404,12 +1439,14 @@
         ids.forEach((id) => {
           const vidEl = videoMap.get(id);
           if (vidEl) {
-            vidEl.style.setProperty("order", String(idx++), "important");
+            const row = this.getFlexRow(vidEl, container);
+            row.style.setProperty("order", String(idx++), "important");
             videoMap.delete(id);
           }
         });
         for (const vidEl of videoMap.values()) {
-          vidEl.style.setProperty("order", String(idx++), "important");
+          const row = this.getFlexRow(vidEl, container);
+          row.style.setProperty("order", String(idx++), "important");
         }
       }
 
@@ -1466,9 +1503,11 @@
       const query = normalizeText(rawQuery);
       const maxSeconds = State.timeFilterSeconds || 0;
 
+      const container = this.getContainer(type);
       let visibleCount = 0;
       els.forEach((v) => {
         const d = this.extractData(v, type);
+        const row = this.getFlexRow(v, container);
         let matchSearch = true;
         let matchDuration = true;
 
@@ -1482,17 +1521,18 @@
         }
 
         if (matchSearch && matchDuration) {
+          row.style.removeProperty("display");
+          row.classList.remove("yts-video-hidden");
           v.style.removeProperty("display");
           v.classList.remove("yts-video-hidden");
           visibleCount++;
         } else {
-          v.style.setProperty("display", "none", "important");
-          v.classList.add("yts-video-hidden");
+          row.style.setProperty("display", "none", "important");
+          row.classList.add("yts-video-hidden");
         }
       });
 
       // Manejo de estado vacío / aviso visual compatible con TrustedHTML (sin innerHTML)
-      const container = this.getContainer(type);
       let emptyNotice = document.getElementById("yts-no-results");
 
       if (
@@ -1647,11 +1687,15 @@
     // ── Stats ───────────────────────────────────────────
 
     updateStats(type) {
+      const container = this.getContainer(type);
       const els = this.getVideoElements(type);
       let total = 0,
         visibleCount = 0;
       els.forEach((v) => {
+        const row = this.getFlexRow(v, container);
         const isHidden =
+          row.classList.contains("yts-video-hidden") ||
+          row.style.display === "none" ||
           v.classList.contains("yts-video-hidden") ||
           v.style.display === "none";
         if (!isHidden) {

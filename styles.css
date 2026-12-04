@@ -458,6 +458,8 @@
 
 /* Evitar que el modo flex comprima verticalmente los ítems de playlist (especialmente en /watch) */
 ytd-playlist-video-list-renderer #contents > *,
+yt-item-section-renderer #contents > *,
+ytd-item-section-renderer #contents > *,
 ytd-playlist-panel-renderer #items > * {
   flex-shrink: 0 !important;
 }
