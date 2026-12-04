@@ -1,106 +1,110 @@
-# YouTube Playlist Sorter 2026
+# YouTube Playlist Sorter
 
-Una extensión moderna, ligera y minimalista para Google Chrome que se integra de forma 100% nativa con la interfaz de YouTube para ordenar, filtrar y organizar cualquier lista de reproducción o cola de vídeos por duración, título alfabético o palabras clave.
+Una extensión moderna, ligera y minimalista para Google Chrome que se integra de forma 100% nativa con YouTube para ordenar, filtrar y explorar cualquier lista de reproducción o cola de reproducción por duración, título alfabético o palabras clave.
 
 ![Chrome Extension](https://img.shields.io/badge/Manifest-V3-red?style=flat-square)
-![Version](https://img.shields.io/badge/Version-2.2.1-blue?style=flat-square)
+![Version](https://img.shields.io/badge/Version-2.2.2-blue?style=flat-square)
 ![License](https://img.shields.io/badge/License-MIT-green?style=flat-square)
 
 ---
 
 ## ✨ Características Principales
 
-- **⚡ Carga Automática al Entrar (Auto-Load Inteligente)**:
-  - Descarga automáticamente la playlist completa nada más entrar para que no tengas que pulsar nada.
-  - Incluye un interruptor **`[✓] Carga automática al entrar`** con memoria persistente para desactivarlo o activarlo en cualquier momento.
-  - Límite de seguridad para no sobrecargar el navegador en listas infinitas.
+- **⚡ Carga Automática Inteligente (con opción de parada)**:
+  - Descarga automáticamente los vídeos de la playlist al entrar para poder ordenarlos todos desde el primer segundo.
+  - Incluye el botón **`⬇ Cargar todo`** (que se transforma en **`⏹ Parar (N)`** durante la carga para detenerla cuando quieras) y el interruptor persistente **`Carga automática al entrar`**.
+  - Funciona tanto en páginas de playlist (`/playlist?list=...`) como en la cola lateral mientras ves un vídeo (`/watch?v=...&list=...`).
 
 - **▲▼ Ordenación por Duración**:
-  - **Corto primero (▲)**: De menor a mayor duración (segundos a horas).
+  - **Corto primero (▲)**: De menor a mayor duración (incluye Shorts y vídeos largos).
   - **Largo primero (▼)**: De mayor a menor duración.
-  - **Mix (⟳)**: Orden aleatorio instantáneo.
+  - **Mix (⟳)**: Mezcla aleatoria instantánea.
 
 - **🔤 Ordenación Alfabética por Título**:
-  - Alterna entre **A → Z** y **Z → A**.
-  - Ordenación alfanumérica natural (`Episodio 2` antes de `Episodio 10`), respetando acentos, caracteres especiales y mayúsculas.
+  - Alterna entre **A → Z** y **Z → A** con ordenación alfanumérica natural (`Episodio 2` antes de `Episodio 10`).
 
 - **⇄ Invertir Orden**:
-  - Voltea de inmediato la lista visible sin necesidad de reordenar o consultar de nuevo.
+  - Invierte el orden visible actual con un solo clic.
 
-- **🔍 Búsqueda en Tiempo Real & Ocultación Estricta (0 Resultados)**:
-  - Filtra instantáneamente los vídeos en tiempo real mientras escribes.
-  - **Ocultación infalible**: Oculta con prioridad `!important` y clase dedicada todo vídeo que no coincida. Si buscas una palabra como `css` y ningún vídeo coincide, se ocultan absolutamente todos y se muestra una tarjeta limpia de _"No se encontraron vídeos"_.
-  - Compatible con los nuevos componentes de YouTube (`yt-lockup-view-model` y Web Components).
-  - Botón `✕` para limpiar la búsqueda rápidamente o con tecla `Escape`.
+- **🔍 Búsqueda en Tiempo Real (sin distinción de tildes)**:
+  - Filtra al instante mientras escribes; buscar `musica` también encuentra `Música`.
+  - Si ningún vídeo coincide, oculta todos los elementos y muestra un aviso limpio de _"No se encontraron vídeos"_.
+  - Botón `✕` o tecla `Escape` para limpiar rápidamente.
 
-- **⏱️ Filtro por Duración Máxima Flexible (`hh:mm:ss`)**:
-  - Viene pre-rellenado con `00:00:00` para editar horas, minutos o segundos con un clic.
-  - Admite formatos `1:30:00` (1h 30m), `45:00` (45 min), `5:30` (5 min 30s) o números simples (`15` = 15 min).
+- **⏱️ Filtro por Duración Máxima (`hh:mm:ss`)**:
+  - Campo pre-rellenado con `00:00:00` para editar horas, minutos o segundos fácilmente.
+  - Admite formatos como `01:30:00`, `15:00`, `5:30`, `10m` o números simples (`15` = 15 minutos).
 
-- **↶ Deshacer / Undo Inmediato**:
-  - Pila de historial que permite revertir hasta 10 acciones previas (órdenes o filtros) sin recargar la página.
+- **↶ Deshacer y ↺ Restablecer**:
+  - **Deshacer (`↶`)**: Revierte hasta las últimas 10 acciones de orden o filtro sin recargar la página.
+  - **Restablecer (`↺`)**: Devuelve al instante la playlist a su orden original y limpia todos los filtros.
 
-- **🎨 Diseño 100% Nativo de YouTube & Auto-Sync**:
-  - Tipografía `Roboto` y paleta oficial de YouTube (`#282828`, `#3ea6ff`, etc.).
-  - Sincronización automática con el modo Oscuro / Claro de YouTube.
-  - Botón colapsado circular (`Alt+S`) con **badge de conteo de vídeos**.
+- **🎨 Diseño Nativo de YouTube & Auto-Sync**:
+  - Sincronización automática con el modo **Oscuro / Claro** de YouTube (con botón manual `☀` / `🌙`).
+  - Panel flotante arrastrable y minimizable (`Alt + S`) a un botón circular con contador de vídeos.
 
-- **🛡️ Cero Loops & Cero Spinners**:
-  - Arquitectura puramente CSS (`style.order` + `!important`) que no destruye el DOM de YouTube ni activa recargas continuas de Polymer.
+- **🛡️ Cero Loops & 100% Compatible con Trusted Types**:
+  - Reordena mediante CSS (`order`) sobre el contenedor exacto de la lista sin destruir el DOM ni provocar recargas infinitas de YouTube.
 
 ---
 
-## 🚀 Instalación en Chrome
+## 🚀 Cómo Instalar en Chrome (en 1 minuto)
 
-1. Descarga o clona este repositorio en tu ordenador:
-   ```bash
-   git clone https://github.com/tu-usuario/youtube-playlist-sorter.git
-   ```
-2. Abre Google Chrome y escribe en la barra de direcciones:
+### Opción A: Descarga directa (sin usar Git)
+1. Haz clic en el botón verde **Code → Download ZIP** en este repositorio y descomprime la carpeta en tu ordenador.
+2. Abre Google Chrome y entra en:
    ```text
    chrome://extensions/
    ```
-3. Activa la casilla **Modo de desarrollador** (en la esquina superior derecha).
-4. Haz clic en el botón **Cargar descomprimida**.
-5. Selecciona la carpeta del proyecto (`ExtensionYoutube`).
-6. ¡Listo! Al entrar en cualquier playlist de YouTube verás el panel flotante integrado.
+3. Activa el **Modo de desarrollador** (esquina superior derecha).
+4. Haz clic en **Cargar descomprimida** y selecciona la carpeta del proyecto (`ExtensionYoutube`).
+5. ¡Listo! Entra en cualquier playlist de YouTube y verás el panel flotante **Playlist Sorter**.
+
+### Opción B: Con Git
+```bash
+git clone https://github.com/Raul-data/ExtensionYoutube.git
+```
+Después sigue los pasos **2 al 5** anteriores seleccionando la carpeta clonada.
 
 ---
 
-## ⌨️ Atajos de Teclado y Gestos
+## ⌨️ Atajos y Controles Rápidos
 
-| Acción                         | Atajo / Método                                  |
-| ------------------------------ | ----------------------------------------------- |
-| **Minimizar / Expandir panel** | `Alt + S` o botón `−` / `⇅`                     |
-| **Mover panel flotante**       | Arrastrar desde la cabecera (_Playlist Sorter_) |
-| **Aplicar filtro de tiempo**   | `Enter` dentro del campo de tiempo              |
-| **Limpiar búsqueda de texto**  | Tecla `Escape` o botón `✕`                      |
-| **Cambiar tema manual**        | Botón `☀` / `🌙` en la cabecera                 |
+| Acción | Atajo / Método |
+| :--- | :--- |
+| **Minimizar / Expandir panel** | `Alt + S` o botón `−` / `⇅` |
+| **Mover panel flotante** | Arrastrar desde la cabecera (_Playlist Sorter_) |
+| **Aplicar filtro de tiempo** | `Enter` dentro del campo `Máx` o botón `✓` |
+| **Limpiar filtro o búsqueda** | Tecla `Escape` o botón `✕` |
+| **Detener carga automática** | Pulsar `⏹ Parar` en el botón de carga |
+| **Cambiar tema manual** | Botón `☀` / `🌙` en la cabecera |
 
 ---
 
 ## 📁 Estructura del Proyecto
 
 ```text
-├── manifest.json       # Manifiesto V3 de Chrome (permisos mínimos de storage)
-├── content.js          # Motor lógico: ordenación, filtros, listeners SPA y renderizado UI
-├── styles.css          # Estilos nativos de YouTube (modo oscuro/claro, snackbars y animaciones)
-├── icons/              # Iconografía oficial (16px, 48px, 128px)
-├── .gitignore          # Exclusiones seguras para control de versiones en GitHub
-├── README.md           # Documentación general y guía de uso
-└── simulation/         # Entorno local para pruebas y mock de playlists
+├── manifest.json         # Manifiesto V3 de Chrome (permisos mínimos de storage)
+├── content.js            # Lógica principal: ordenación, filtros, auto-load y UI
+├── styles.css            # Estilos nativos de YouTube (tema claro/oscuro y animaciones)
+├── icons/                # Iconos de la extensión (16px, 48px, 128px)
+├── PRIVACY_POLICY.md     # Política de privacidad (Inglés)
+├── PRIVACY_POLICY_ES.md  # Política de privacidad (Español)
+├── LICENSE               # Licencia MIT
+├── .gitignore            # Exclusiones de archivos locales y privados
+└── README.md             # Documentación del proyecto
 ```
 
 ---
 
-## 🔒 Privacidad y Permisos
+## 🔒 Privacidad y Seguridad
 
-- **100% Local**: No se envía ningún dato a servidores externos ni a telemetría.
-- **Permisos Mínimos**: Únicamente utiliza `storage` para recordar tu orden favorito o la posición del panel en pantalla para cada playlist individualmente.
-- Compatible con **Trusted Types** de YouTube (sin llamadas a `innerHTML`).
+- **100% Local**: No envía datos a servidores externos ni incluye analíticas o rastreo.
+- **Permisos Mínimos**: Solo usa `storage` en Chrome para recordar tu orden, filtros y posición del panel por playlist.
+- **Sin `innerHTML`**: Construcción segura de nodos DOM compatible con las políticas `TrustedHTML` de YouTube.
 
 ---
 
 ## 📄 Licencia
 
-Distribuido bajo la Licencia MIT. Consulta el archivo `LICENSE` o `PRIVACY_POLICY.md` para más información.
+Distribuido bajo la Licencia MIT. Consulta el archivo [LICENSE](LICENSE) para más detalles. Si encuentras algún error o quieres proponer una mejora, puedes abrir un [Issue en GitHub](https://github.com/Raul-data/ExtensionYoutube/issues).

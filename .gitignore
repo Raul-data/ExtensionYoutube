@@ -41,4 +41,8 @@ out/
 temp/
 tmp/
 *.tmp
-simulation/test_output.html
+simulation/
+
+# Carpeta privada personal (NO se sube a GitHub)
+privado/
+PRIVACY_POLICY_spanish .md

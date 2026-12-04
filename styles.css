@@ -1,4 +1,4 @@
-/* YouTube Playlist Sorter v5.0 — YouTube Native Theme */
+/* YouTube Playlist Sorter v5.3 — YouTube Native Theme */
 
 /* ========== Theme Variables (YouTube's actual palette) ========== */
 #yt-sorter-panel {
@@ -31,8 +31,8 @@
 /* ========== Panel Container ========== */
 #yt-sorter-panel {
   position: fixed !important;
-  bottom: 24px !important;
-  right: 24px !important;
+  bottom: 24px;
+  right: 24px;
   z-index: 2147483647 !important;
 
   width: 272px;
@@ -50,6 +50,10 @@
   visibility: visible !important;
 
   animation: yts-enter 0.25s ease-out;
+}
+
+#yt-sorter-panel.yts-hidden-outside {
+  display: none !important;
 }
 
 @keyframes yts-enter {
@@ -376,6 +380,13 @@
   position: relative;
 }
 
+#yt-sorter-panel.collapsed .yts-controls {
+  width: 100%;
+  height: 100%;
+  justify-content: center;
+  align-items: center;
+}
+
 #yt-sorter-panel.collapsed #yt-min {
   width: 100%;
   height: 100%;
@@ -443,6 +454,12 @@
 /* ========== Video Visibility Override (Ensures 0 results completely hide non-matching items) ========== */
 .yts-video-hidden {
   display: none !important;
+}
+
+/* Evitar que el modo flex comprima verticalmente los ítems de playlist (especialmente en /watch) */
+ytd-playlist-video-list-renderer #contents > *,
+ytd-playlist-panel-renderer #items > * {
+  flex-shrink: 0 !important;
 }
 
 /* ========== Empty State Notice ========== */

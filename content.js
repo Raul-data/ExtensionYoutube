@@ -1,4 +1,4 @@
-// YouTube Playlist Sorter v5.2 — Real-time Search, 0-result Fix, CSS-Proof Visibility
+// YouTube Playlist Sorter v5.3 — All Buttons Audited, Container/Duration/TrustedHTML/Reset Fixes
 (function () {
   "use strict";
 
@@ -17,27 +17,36 @@
     get: (k, cb) => {
       if (typeof chrome !== "undefined" && chrome?.runtime?.id) {
         try {
-          chrome.storage.local.get(k, cb);
-        } catch (e) {
-          cb({});
-        }
-      } else {
-        cb({});
+          chrome.storage.local.get(k, (res) => {
+            if (chrome.runtime?.lastError) cb({});
+            else cb(res || {});
+          });
+          return;
+        } catch (e) {}
       }
+      cb({});
     },
     set: (i, cb) => {
       if (typeof chrome !== "undefined" && chrome?.runtime?.id) {
         try {
-          chrome.storage.local.set(i, cb || (() => {}));
+          chrome.storage.local.set(i, () => {
+            if (cb) cb();
+          });
+          return;
         } catch (e) {}
       }
+      if (cb) cb();
     },
     remove: (k, cb) => {
       if (typeof chrome !== "undefined" && chrome?.runtime?.id) {
         try {
-          chrome.storage.local.remove(k, cb || (() => {}));
+          chrome.storage.local.remove(k, () => {
+            if (cb) cb();
+          });
+          return;
         } catch (e) {}
       }
+      if (cb) cb();
     },
   };
 
@@ -55,38 +64,50 @@
     timeFilterSeconds: 0,
     autoLoadEnabled: false,
     autoLoading: false,
+    cancelLoad: false,
   };
 
   const SELECTORS = {
     playlist: {
-      container: "ytd-playlist-video-list-renderer #contents, ytd-item-section-renderer #contents",
+      container: "ytd-playlist-video-list-renderer #contents",
       item: "ytd-playlist-video-renderer, yt-lockup-view-model",
       continuation: "ytd-continuation-item-renderer",
-      videoLink: "a#thumbnail, a#video-title, a[href*='/watch?v=']",
-      title: "#video-title, span#video-title, a#video-title, yt-formatted-string#video-title, .yt-lockup-view-model__title, .yt-lockup-metadata-view-model-wiz__title, h3 a, h3",
+      videoLink: "a#thumbnail, a#video-title, a[href*='/watch?v='], a[href*='/shorts/']",
+      title: "#video-title, span#video-title, a#video-title, yt-formatted-string#video-title, .yt-lockup-view-model__title, .yt-lockup-metadata-view-model-wiz__title, .yt-lockup-metadata-view-model__title, h3 a, h3",
       duration: [
+        "ytd-thumbnail-overlay-time-status-renderer #text",
         "ytd-thumbnail-overlay-time-status-renderer span#text",
+        "ytd-thumbnail-overlay-time-status-renderer .yt-badge-shape__text",
         "ytd-thumbnail-overlay-time-status-renderer span",
         "span.ytd-thumbnail-overlay-time-status-renderer",
+        "ytd-thumbnail .yt-badge-shape__text",
+        "ytd-thumbnail .badge-shape-wiz__text",
+        "yt-thumbnail-badge-view-model .yt-badge-shape__text",
+        "yt-thumbnail-overlay-badge-view-model .yt-badge-shape__text",
+        "badge-shape .yt-badge-shape__text",
+        ".yt-badge-shape__text",
         ".badge-shape-wiz__text",
-        "yt-badge-shape span",
-        "#text[aria-label]",
-        "span#text",
       ],
     },
     watch: {
       container: "ytd-playlist-panel-renderer #items",
       item: "ytd-playlist-panel-video-renderer, yt-lockup-view-model",
       continuation: "ytd-continuation-item-renderer",
-      videoLink: "a#wc-endpoint, a#thumbnail, a[href*='/watch?v=']",
-      title: "#video-title, span#video-title, a#video-title, yt-formatted-string#video-title, .yt-lockup-view-model__title, .yt-lockup-metadata-view-model-wiz__title, h3 a, h3",
+      videoLink: "a#wc-endpoint, a#thumbnail, a[href*='/watch?v='], a[href*='/shorts/']",
+      title: "#video-title, span#video-title, a#video-title, yt-formatted-string#video-title, .yt-lockup-view-model__title, .yt-lockup-metadata-view-model-wiz__title, .yt-lockup-metadata-view-model__title, h3 a, h3",
       duration: [
+        "ytd-thumbnail-overlay-time-status-renderer #text",
         "ytd-thumbnail-overlay-time-status-renderer span#text",
+        "ytd-thumbnail-overlay-time-status-renderer .yt-badge-shape__text",
         "ytd-thumbnail-overlay-time-status-renderer span",
         "span.ytd-thumbnail-overlay-time-status-renderer",
+        "ytd-thumbnail .yt-badge-shape__text",
+        "ytd-thumbnail .badge-shape-wiz__text",
+        "yt-thumbnail-badge-view-model .yt-badge-shape__text",
+        "yt-thumbnail-overlay-badge-view-model .yt-badge-shape__text",
+        "badge-shape .yt-badge-shape__text",
+        ".yt-badge-shape__text",
         ".badge-shape-wiz__text",
-        "yt-badge-shape span",
-        "span#text",
       ],
     },
   };
@@ -125,39 +146,41 @@
 
   function parseDuration(t) {
     if (!t) return 0;
-    t = t.trim().toLowerCase();
+    const str = String(t).trim().toLowerCase();
+    if (!str) return 0;
 
+    // 1. Texto descriptivo ("12 minutes, 34 seconds", "1 hora, 5 minutos")
     if (
-      t.includes("hour") ||
-      t.includes("hora") ||
-      t.includes("minute") ||
-      t.includes("minuto") ||
-      t.includes("second") ||
-      t.includes("segundo")
+      /\b\d+\s*(?:hours?|horas?|minutes?|minutos?|seconds?|segundos?)\b/i.test(
+        str,
+      )
     ) {
-      const h = t.match(/(\d+)\s*(?:hour|hora)/)?.[1] || 0;
-      const m = t.match(/(\d+)\s*(?:minute|minuto)/)?.[1] || 0;
-      const s = t.match(/(\d+)\s*(?:second|segundo)/)?.[1] || 0;
+      const h = str.match(/(\d+)\s*(?:hours?|horas?)\b/i)?.[1] || 0;
+      const m = str.match(/(\d+)\s*(?:minutes?|minutos?)\b/i)?.[1] || 0;
+      const s = str.match(/(\d+)\s*(?:seconds?|segundos?)\b/i)?.[1] || 0;
       return parseInt(h, 10) * 3600 + parseInt(m, 10) * 60 + parseInt(s, 10);
     }
 
-    const cleaned = t.replace(/[^\d:]/g, "");
-    if (!cleaned) return 0;
+    // 2. Formato reloj hh:mm:ss o mm:ss (requiere ":" para no confundir años, vistas o índices)
+    const clockMatch = str.match(/\b(\d{1,3}):(\d{2})(?::(\d{2}))?\b/);
+    if (clockMatch) {
+      if (clockMatch[3] !== undefined) {
+        return (
+          parseInt(clockMatch[1], 10) * 3600 +
+          parseInt(clockMatch[2], 10) * 60 +
+          parseInt(clockMatch[3], 10)
+        );
+      }
+      return parseInt(clockMatch[1], 10) * 60 + parseInt(clockMatch[2], 10);
+    }
 
-    const parts = cleaned
-      .split(":")
-      .map((n) => parseInt(n, 10))
-      .filter((n) => !isNaN(n));
-    if (parts.length === 3) return parts[0] * 3600 + parts[1] * 60 + parts[2];
-    if (parts.length === 2) return parts[0] * 60 + parts[1];
-    if (parts.length === 1) return parts[0];
     return 0;
   }
 
-  /** Parsea entradas tipo hh:mm:ss, mm:ss, número suelto en minutos */
+  /** Parsea entradas tipo hh:mm:ss, mm:ss, "10m", "1h 30m", o número suelto en minutos */
   function parseTimeInput(input) {
     if (!input) return 0;
-    const str = String(input).trim();
+    const str = String(input).trim().toLowerCase();
     if (
       !str ||
       str === "00:00:00" ||
@@ -176,6 +199,14 @@
       } else if (parts.length === 1) {
         return parts[0];
       }
+    }
+
+    if (/[hms]/.test(str)) {
+      const h = parseInt(str.match(/(\d+)\s*h/)?.[1] || "0", 10);
+      const m = parseInt(str.match(/(\d+)\s*m/)?.[1] || "0", 10);
+      const s = parseInt(str.match(/(\d+)\s*s/)?.[1] || "0", 10);
+      const total = h * 3600 + m * 60 + s;
+      if (total > 0) return total;
     }
 
     const num = parseInt(str, 10);
@@ -205,14 +236,14 @@
     return `${m}m ${sec > 0 ? sec + "s" : ""}`.trim();
   }
 
-  function escapeHtml(str) {
+  function normalizeText(str) {
     if (!str) return "";
     return String(str)
-      .replace(/&/g, "&amp;")
-      .replace(/</g, "&lt;")
-      .replace(/>/g, "&gt;")
-      .replace(/"/g, "&quot;")
-      .replace(/'/g, "&#039;");
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .replace(/\s+/g, " ")
+      .trim()
+      .toLowerCase();
   }
 
   /** Safe DOM builder */
@@ -244,25 +275,36 @@
       this.mutationObs = null;
       this.debounceTimer = null;
       this.themeObs = null;
+      this._lastUrl = location.href;
     }
 
     // ── Lifecycle ───────────────────────────────────────
 
     init() {
-      console.log("[YT Sorter] v5.2 Initialized");
+      console.log("[YT Sorter] v5.3 Initialized");
 
-      window.addEventListener("yt-navigate-finish", () => {
+      const handleNav = () => {
+        this._lastUrl = location.href;
         State.applied = false;
         setTimeout(() => this.tick(), 300);
-      });
+      };
+
+      window.addEventListener("yt-navigate-finish", handleNav);
+      window.addEventListener("popstate", handleNav);
 
       this.mutationObs = new MutationObserver(() => {
+        if (location.href !== this._lastUrl) {
+          this._lastUrl = location.href;
+          State.applied = false;
+        } else if (State.applied && document.getElementById("yt-sorter-panel")) {
+          return;
+        }
         clearTimeout(this.debounceTimer);
         this.debounceTimer = setTimeout(() => this.tick(), 400);
       });
       this.mutationObs.observe(document.body, {
         childList: true,
-        subtree: false,
+        subtree: true,
       });
 
       this.tick();
@@ -311,10 +353,23 @@
     ensurePanelVisible() {
       const p = document.getElementById("yt-sorter-panel");
       if (!p) return;
-      if (p.style.display === "none") p.style.display = "flex";
+      const onPlaylist = !!(
+        getPageType() && new URLSearchParams(location.search).get("list")
+      );
+      if (!onPlaylist) {
+        p.classList.add("yts-hidden-outside");
+        return;
+      }
+      p.classList.remove("yts-hidden-outside");
+      if (p.style.display === "none") p.style.removeProperty("display");
       if (p.style.opacity === "0") p.style.opacity = "1";
       const r = p.getBoundingClientRect();
-      if (r.top < -50 || r.left < -50 || r.right > window.innerWidth + 50) {
+      if (
+        r.top < -50 ||
+        r.left < -50 ||
+        r.right > window.innerWidth + 50 ||
+        r.bottom > window.innerHeight + 50
+      ) {
         p.style.top = "auto";
         p.style.left = "auto";
         p.style.bottom = "24px";
@@ -327,18 +382,22 @@
       const pageType = getPageType();
       const playlistId = detectPlaylistChange();
 
-      if (pageType) {
+      if (pageType && playlistId) {
         State.pageType = pageType;
         this.injectPanel();
+      } else {
+        State.pageType = pageType;
+        const p = document.getElementById("yt-sorter-panel");
+        if (p) p.classList.add("yts-hidden-outside");
+        return;
       }
 
-      if (!pageType || !playlistId) return;
       if (State.applied) return;
 
-      const items = document.querySelectorAll(SELECTORS[pageType].item);
+      const items = this.getVideoElements(pageType);
       if (items.length < 1) return;
 
-      const ready = Array.from(items).some(
+      const ready = items.some(
         (i) =>
           i.querySelector("#video-title") ||
           i.querySelector("span#video-title") ||
@@ -376,7 +435,7 @@
 
     applyOrderToCurrentElements(type) {
       if (!State.orderMap) return;
-      const container = document.querySelector(SELECTORS[type].container);
+      const container = this.getContainer(type);
       if (!container) return;
 
       if (container.style.display !== "flex") {
@@ -415,33 +474,89 @@
 
     // ── Storage / Restore ───────────────────────────────
 
+    saveStateToStorage(type, customIds = null) {
+      if (!State.lastPlaylistId) return;
+      const key = STORAGE_KEY_PREFIX + State.lastPlaylistId;
+
+      let ids = customIds;
+      if (!ids && State.orderMap && State.orderMap.size) {
+        ids = Array.from(State.orderMap.entries())
+          .sort((a, b) => a[1] - b[1])
+          .map((e) => e[0]);
+      }
+
+      const timeRaw =
+        document.getElementById("yt-filter-time")?.value?.trim() || null;
+
+      safeStorage.get([key], (r) => {
+        const prev = r[key] || {};
+        safeStorage.set({
+          [key]: {
+            mode: State.activeSort,
+            order: ids || null,
+            filterSeconds:
+              State.timeFilterSeconds > 0 ? State.timeFilterSeconds : null,
+            filterRaw:
+              State.timeFilterSeconds > 0 ? timeRaw || prev.filterRaw : null,
+            searchQuery: State.searchQuery || null,
+            savedAt: Date.now(),
+          },
+        });
+      });
+    }
+
+    syncPanelWithState() {
+      const searchInput = document.getElementById("yt-search-input");
+      const searchClear = document.getElementById("yt-search-x");
+      if (searchInput) searchInput.value = State.searchQuery || "";
+      if (searchClear)
+        searchClear.style.display = State.searchQuery ? "flex" : "none";
+
+      const timeInput = document.getElementById("yt-filter-time");
+      const timeClear = document.getElementById("yt-filter-x");
+      if (timeInput) {
+        timeInput.value =
+          State.timeFilterSeconds > 0
+            ? this.secondsToClock(State.timeFilterSeconds)
+            : "00:00:00";
+      }
+      if (timeClear)
+        timeClear.style.display = State.timeFilterSeconds > 0 ? "flex" : "none";
+
+      this.updateSortButtons();
+      this.updateUndoButton();
+      if (State.pageType) this.updateStats(State.pageType);
+    }
+
     checkAndApplySavedOrder(pid, type) {
       const key = STORAGE_KEY_PREFIX + pid;
       safeStorage.get([key], (r) => {
         if (r[key]) {
           if (r[key].searchQuery) {
             State.searchQuery = r[key].searchQuery;
-            const searchInput = document.getElementById("yt-search-input");
-            if (searchInput) searchInput.value = State.searchQuery;
           }
           if (r[key].filterSeconds) {
             State.timeFilterSeconds = r[key].filterSeconds;
-            const timeInput = document.getElementById("yt-filter-time");
-            if (timeInput)
-              timeInput.value =
-                r[key].filterRaw || this.secondsToClock(r[key].filterSeconds);
+          }
+
+          if (r[key].order?.length) {
+            State.activeSort = r[key].mode || null;
+            this.applyOrder(r[key].order, type, true);
+            this.startContinuousReorder(type);
           }
 
           if (State.searchQuery || State.timeFilterSeconds > 0) {
             this.reapplyVisibilityFilters(type, true);
           }
 
-          if (r[key].order) {
-            this.applyOrder(r[key].order, type, true);
-            State.activeSort = r[key].mode || null;
-            this.updateSortButtons();
+          this.syncPanelWithState();
+          const timeInput = document.getElementById("yt-filter-time");
+          if (timeInput && r[key].filterRaw && State.timeFilterSeconds > 0) {
+            timeInput.value = r[key].filterRaw;
+          }
+
+          if (r[key].order?.length) {
             this.showToast("✓ Orden y filtros restaurados");
-            this.startContinuousReorder(type);
           }
         }
       });
@@ -470,10 +585,10 @@
       const prev = State.history.pop();
       this.updateUndoButton();
 
-      const t = State.pageType;
+      const t = State.pageType || getPageType();
       if (!t) return;
 
-      const container = document.querySelector(SELECTORS[t].container);
+      const container = this.getContainer(t);
 
       // Restaurar filtros de texto y tiempo
       State.searchQuery = prev.searchQuery || "";
@@ -511,6 +626,7 @@
       this.reapplyVisibilityFilters(t, true);
       this.updateSortButtons();
       this.updateStats(t);
+      this.saveStateToStorage(t);
       this.showToast(`↶ Deshecho: ${prev.description}`);
     }
 
@@ -528,12 +644,17 @@
     // ── Panel UI ────────────────────────────────────────
 
     injectPanel() {
-      if (document.getElementById("yt-sorter-panel")) return;
+      const existing = document.getElementById("yt-sorter-panel");
+      if (existing) {
+        existing.classList.remove("yts-hidden-outside");
+        return;
+      }
       let pos = { top: "auto", left: "auto", bottom: "24px", right: "24px" };
       safeStorage.get(
         [PANEL_POS_KEY, PANEL_THEME_KEY, "yt_collapsed", AUTOLOAD_KEY],
         (r) => {
-          if (r[PANEL_POS_KEY]) {
+          if (document.getElementById("yt-sorter-panel")) return;
+          if (r[PANEL_POS_KEY] && r[PANEL_POS_KEY].top && r[PANEL_POS_KEY].left) {
             pos = {
               ...pos,
               ...r[PANEL_POS_KEY],
@@ -770,8 +891,7 @@
       document.body.appendChild(p);
       this.bindEvents();
       this.makeDraggable(p);
-      this.updateSortButtons();
-      this.updateUndoButton();
+      this.syncPanelWithState();
     }
 
     updateSortButtons() {
@@ -814,23 +934,31 @@
     // ── Events ──────────────────────────────────────────
 
     bindEvents() {
-      const on = (id, fn) => {
+      const on = (id, fn, requirePlaylist = true) => {
         const btn = document.getElementById(id);
         if (btn)
           btn.addEventListener("click", (e) => {
             e.preventDefault();
             e.stopPropagation();
-            const t = State.pageType;
+            if (!requirePlaylist) {
+              fn();
+              return;
+            }
+            const t = State.pageType || getPageType();
             if (t) fn(t);
           });
       };
 
-      on("yt-min", () => this.toggleCollapse());
+      on("yt-min", () => this.toggleCollapse(), false);
 
-      on("yt-theme", () => {
-        const next = this.currentTheme === "dark" ? "light" : "dark";
-        this.applyTheme(next, true);
-      });
+      on(
+        "yt-theme",
+        () => {
+          const next = this.currentTheme === "dark" ? "light" : "dark";
+          this.applyTheme(next, true);
+        },
+        false,
+      );
 
       on("yt-load", (t) => this.loadAll(t));
       on("yt-asc", (t) => this.sort("asc", t));
@@ -844,7 +972,7 @@
       });
 
       on("yt-reverse", (t) => this.reverseCurrentOrder(t));
-      on("yt-undo", () => this.undo());
+      on("yt-undo", () => this.undo(), false);
 
       // Toggle de Carga Automática
       const autoLoadCheck = document.getElementById("yt-autoload-toggle");
@@ -855,40 +983,59 @@
           const status = State.autoLoadEnabled ? "activada" : "desactivada";
           this.showToast(`Carga automática ${status}`);
           if (State.autoLoadEnabled) {
-            const t = State.pageType;
+            const t = State.pageType || getPageType();
             if (t) this.triggerAutoLoad(t);
           }
         });
       }
 
-      on("yt-reset", () => {
-        this.stopContinuousReorder();
-        State.activeSort = null;
-        State.orderMap = null;
-        State.history = [];
-        State.searchQuery = "";
-        State.timeFilterSeconds = 0;
-        this.updateSortButtons();
-        this.updateUndoButton();
+      on(
+        "yt-reset",
+        () => {
+          this.stopContinuousReorder();
+          State.activeSort = null;
+          State.orderMap = null;
+          State.history = [];
+          State.searchQuery = "";
+          State.timeFilterSeconds = 0;
 
-        const t = State.pageType;
-        if (t) {
-          const container = document.querySelector(SELECTORS[t].container);
-          if (container) {
-            container.style.removeProperty("display");
-            container.style.removeProperty("flex-direction");
+          const searchInput = document.getElementById("yt-search-input");
+          const searchClear = document.getElementById("yt-search-x");
+          if (searchInput) searchInput.value = "";
+          if (searchClear) searchClear.style.display = "none";
+
+          const timeInput = document.getElementById("yt-filter-time");
+          const timeClear = document.getElementById("yt-filter-x");
+          if (timeInput) timeInput.value = "00:00:00";
+          if (timeClear) timeClear.style.display = "none";
+
+          document.getElementById("yts-no-results")?.remove();
+
+          this.updateSortButtons();
+          this.updateUndoButton();
+
+          const t = State.pageType || getPageType();
+          if (t) {
+            const container = this.getContainer(t);
+            if (container) {
+              container.style.removeProperty("display");
+              container.style.removeProperty("flex-direction");
+            }
+            this.getVideoElements(t).forEach((v) => {
+              v.style.removeProperty("order");
+              v.style.removeProperty("display");
+              v.classList.remove("yts-video-hidden");
+            });
+            this.updateStats(t);
           }
-          this.getVideoElements(t).forEach((v) => {
-            v.style.removeProperty("order");
-            v.style.display = "";
-          });
-        }
 
-        safeStorage.remove(STORAGE_KEY_PREFIX + State.lastPlaylistId, () => {
-          this.showToast("↺ Recargando…");
-          setTimeout(() => location.reload(), 400);
-        });
-      });
+          if (State.lastPlaylistId) {
+            safeStorage.remove(STORAGE_KEY_PREFIX + State.lastPlaylistId);
+          }
+          this.showToast("↺ Orden y filtros restablecidos");
+        },
+        false,
+      );
 
       // Eventos de Búsqueda de Texto
       const searchInput = document.getElementById("yt-search-input");
@@ -899,7 +1046,7 @@
           const val = searchInput.value;
           State.searchQuery = val.trim().toLowerCase();
           if (searchClear) searchClear.style.display = val ? "flex" : "none";
-          const t = State.pageType;
+          const t = State.pageType || getPageType();
           if (t) this.reapplyVisibilityFilters(t);
         });
 
@@ -908,7 +1055,7 @@
             searchInput.value = "";
             State.searchQuery = "";
             if (searchClear) searchClear.style.display = "none";
-            const t = State.pageType;
+            const t = State.pageType || getPageType();
             if (t) this.reapplyVisibilityFilters(t);
           }
         });
@@ -920,7 +1067,7 @@
           if (searchInput) searchInput.value = "";
           State.searchQuery = "";
           searchClear.style.display = "none";
-          const t = State.pageType;
+          const t = State.pageType || getPageType();
           if (t) this.reapplyVisibilityFilters(t);
         });
       }
@@ -934,11 +1081,14 @@
         // Seleccionar todo al hacer clic para facilitar edición inmediata
         timeInput.addEventListener("focus", () => timeInput.select());
 
-        timeInput.addEventListener("keypress", (e) => {
+        timeInput.addEventListener("keydown", (e) => {
           if (e.key === "Enter") {
             e.preventDefault();
-            const t = State.pageType;
+            const t = State.pageType || getPageType();
             if (t) this.applyTimeFilter(t);
+          } else if (e.key === "Escape") {
+            e.preventDefault();
+            this.clearTimeFilter();
           }
         });
       }
@@ -946,7 +1096,7 @@
       if (timeGo) {
         timeGo.addEventListener("click", (e) => {
           e.preventDefault();
-          const t = State.pageType;
+          const t = State.pageType || getPageType();
           if (t) this.applyTimeFilter(t);
         });
       }
@@ -961,9 +1111,61 @@
 
     // ── Video Data ──────────────────────────────────────
 
+    getContainer(type) {
+      if (type === "playlist") {
+        // Evitar wrappers externos (ytd-item-section-renderer #contents) eligiendo el padre real de los vídeos
+        const listRenderers = document.querySelectorAll(
+          "ytd-playlist-video-list-renderer #contents",
+        );
+        for (const c of listRenderers) {
+          if (
+            c.querySelector("ytd-playlist-video-renderer, yt-lockup-view-model")
+          ) {
+            return c;
+          }
+        }
+        const firstItem = document.querySelector(
+          "ytd-playlist-video-list-renderer ytd-playlist-video-renderer, ytd-playlist-video-list-renderer yt-lockup-view-model",
+        );
+        if (firstItem?.parentElement) return firstItem.parentElement;
+        return document.querySelector(SELECTORS.playlist.container);
+      }
+
+      if (type === "watch") {
+        const panels = document.querySelectorAll(SELECTORS.watch.container);
+        for (const c of panels) {
+          if (
+            c.querySelector(
+              "ytd-playlist-panel-video-renderer, yt-lockup-view-model",
+            ) &&
+            c.offsetParent !== null
+          ) {
+            return c;
+          }
+        }
+        for (const c of panels) {
+          if (
+            c.querySelector(
+              "ytd-playlist-panel-video-renderer, yt-lockup-view-model",
+            )
+          ) {
+            return c;
+          }
+        }
+        return panels[0] || null;
+      }
+
+      return null;
+    }
+
     getVideoElements(type) {
-      const c = document.querySelector(SELECTORS[type].container);
-      return c ? Array.from(c.querySelectorAll(SELECTORS[type].item)) : [];
+      const c = this.getContainer(type);
+      if (!c) return [];
+      const items = Array.from(c.querySelectorAll(SELECTORS[type].item));
+      return items.filter(
+        (item) =>
+          item.parentElement === c || item.closest("#contents, #items") === c,
+      );
     }
 
     extractData(v, type) {
@@ -982,7 +1184,7 @@
 
       if (dur === 0) {
         const allSpans = v.querySelectorAll(
-          "ytd-thumbnail span, span[aria-label], a[aria-label]",
+          "ytd-thumbnail span, ytd-thumbnail-overlay-time-status-renderer, badge-shape, span[aria-label], a[aria-label]",
         );
         for (const span of allSpans) {
           const txt = span.getAttribute("aria-label") || span.textContent || "";
@@ -995,7 +1197,7 @@
       const titleEl =
         v.querySelector(sel.title) ||
         v.querySelector(
-          "#video-title, span#video-title, a#video-title, yt-formatted-string#video-title, .yt-lockup-view-model__title, .yt-lockup-metadata-view-model-wiz__title, h3 a, h3",
+          "#video-title, span#video-title, a#video-title, yt-formatted-string#video-title, .yt-lockup-view-model__title, .yt-lockup-metadata-view-model-wiz__title, .yt-lockup-metadata-view-model__title, h3 a, h3",
         );
       if (titleEl) {
         title =
@@ -1005,7 +1207,9 @@
           "";
       }
       if (!title) {
-        const link = v.querySelector("a[href*='watch?v='], a#thumbnail");
+        const link = v.querySelector(
+          "a[href*='watch?v='], a[href*='/shorts/'], a#thumbnail",
+        );
         if (link) {
           title =
             link.getAttribute("title")?.trim() ||
@@ -1015,10 +1219,19 @@
       }
 
       let vid = null;
-      const link = v.querySelector(sel.videoLink);
-      if (link?.href?.includes("v="))
-        vid = link.href.split("v=")[1].split("&")[0];
-      if (!vid && type === "playlist") vid = v.getAttribute("data-video-id");
+      const links = v.querySelectorAll("a[href]");
+      for (const a of links) {
+        const href = a.href || a.getAttribute("href") || "";
+        if (href.includes("v=")) {
+          vid = href.split("v=")[1].split(/[&#]/)[0];
+          break;
+        }
+        if (href.includes("/shorts/")) {
+          vid = href.split("/shorts/")[1].split(/[?#&]/)[0];
+          break;
+        }
+      }
+      if (!vid) vid = v.getAttribute("data-video-id");
 
       return { el: v, dur, title, id: vid };
     }
@@ -1029,97 +1242,89 @@
       if (State.sorting) return;
       State.sorting = true;
 
-      const els = this.getVideoElements(type);
-      if (!els.length) {
+      try {
+        const els = this.getVideoElements(type);
+        if (!els.length) {
+          return this.showToast("⚠ No se encontraron vídeos");
+        }
+
+        this.recordHistory(`Ordenar (${mode})`);
+
+        const data = els.map((v) => this.extractData(v, type));
+
+        if (mode === "random") {
+          for (let i = data.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [data[i], data[j]] = [data[j], data[i]];
+          }
+        } else if (mode === "title-asc" || mode === "title-desc") {
+          data.sort((a, b) => {
+            const res = (a.title || "").localeCompare(
+              b.title || "",
+              undefined,
+              {
+                numeric: true,
+                sensitivity: "base",
+              },
+            );
+            return mode === "title-asc" ? res : -res;
+          });
+        } else {
+          data.sort((a, b) => {
+            if (a.dur === 0 && b.dur === 0) return 0;
+            if (a.dur === 0) return 1;
+            if (b.dur === 0) return -1;
+            return mode === "asc" ? a.dur - b.dur : b.dur - a.dur;
+          });
+        }
+
+        const container = this.getContainer(type);
+        if (container) {
+          container.style.setProperty("display", "flex", "important");
+          container.style.setProperty("flex-direction", "column", "important");
+
+          const continuation = container.querySelector(
+            SELECTORS[type].continuation,
+          );
+          if (continuation) {
+            continuation.style.setProperty("order", "999999", "important");
+          }
+
+          State.orderMap = new Map();
+          data.forEach((d, i) => {
+            d.el.style.setProperty("order", String(i), "important");
+            if (d.id) State.orderMap.set(d.id, i);
+          });
+        }
+
+        State.activeSort = mode;
+        this.saveStateToStorage(type, data.map((d) => d.id).filter(Boolean));
+        this.updateSortButtons();
+
+        let msg = "✓ Orden aplicado";
+        if (mode === "asc") msg = "✓ Corto → Largo";
+        else if (mode === "desc") msg = "✓ Largo → Corto";
+        else if (mode === "title-asc") msg = "✓ Título A → Z";
+        else if (mode === "title-desc") msg = "✓ Título Z → A";
+        else if (mode === "random") msg = "✓ Aleatorio";
+
+        this.showToast(msg);
+        if (State.searchQuery || State.timeFilterSeconds > 0) {
+          this.reapplyVisibilityFilters(type, true);
+        } else {
+          this.updateStats(type);
+        }
+
+        this.stopContinuousReorder();
+        this.startContinuousReorder(type);
+      } finally {
         State.sorting = false;
-        return this.showToast("⚠ No se encontraron vídeos");
       }
-
-      this.recordHistory(`Ordenar (${mode})`);
-
-      const data = els.map((v) => this.extractData(v, type));
-
-      if (mode === "random") {
-        for (let i = data.length - 1; i > 0; i--) {
-          const j = Math.floor(Math.random() * (i + 1));
-          [data[i], data[j]] = [data[j], data[i]];
-        }
-      } else if (mode === "title-asc" || mode === "title-desc") {
-        data.sort((a, b) => {
-          const res = (a.title || "").localeCompare(b.title || "", undefined, {
-            numeric: true,
-            sensitivity: "base",
-          });
-          return mode === "title-asc" ? res : -res;
-        });
-      } else {
-        data.sort((a, b) => {
-          if (a.dur === 0 && b.dur === 0) return 0;
-          if (a.dur === 0) return 1;
-          if (b.dur === 0) return -1;
-          return mode === "asc" ? a.dur - b.dur : b.dur - a.dur;
-        });
-      }
-
-      const container = document.querySelector(SELECTORS[type].container);
-      if (container) {
-        container.style.setProperty("display", "flex", "important");
-        container.style.setProperty("flex-direction", "column", "important");
-
-        const continuation = container.querySelector(
-          SELECTORS[type].continuation,
-        );
-        if (continuation) {
-          continuation.style.setProperty("order", "999999", "important");
-        }
-
-        State.orderMap = new Map();
-        data.forEach((d, i) => {
-          d.el.style.setProperty("order", String(i), "important");
-          if (d.id) State.orderMap.set(d.id, i);
-        });
-      }
-
-      if (State.lastPlaylistId) {
-        const key = STORAGE_KEY_PREFIX + State.lastPlaylistId;
-        const ids = data.map((d) => d.id).filter(Boolean);
-        safeStorage.get([key], (r) => {
-          const prev = r[key] || {};
-          safeStorage.set({
-            [key]: {
-              mode,
-              order: ids,
-              filterSeconds: prev.filterSeconds,
-              filterRaw: prev.filterRaw,
-              searchQuery: prev.searchQuery,
-              savedAt: Date.now(),
-            },
-          });
-        });
-      }
-
-      State.activeSort = mode;
-      this.updateSortButtons();
-
-      let msg = "✓ Orden aplicado";
-      if (mode === "asc") msg = "✓ Corto → Largo";
-      else if (mode === "desc") msg = "✓ Largo → Corto";
-      else if (mode === "title-asc") msg = "✓ Título A → Z";
-      else if (mode === "title-desc") msg = "✓ Título Z → A";
-      else if (mode === "random") msg = "✓ Aleatorio";
-
-      this.showToast(msg);
-      this.updateStats(type);
-
-      this.stopContinuousReorder();
-      this.startContinuousReorder(type);
-
-      State.sorting = false;
     }
 
     reverseCurrentOrder(type) {
       const els = this.getVideoElements(type);
-      if (!els.length) return;
+      if (!els.length) return this.showToast("⚠ No se encontraron vídeos");
 
       this.recordHistory("Invertir orden");
 
@@ -1139,7 +1344,7 @@
         data.reverse();
       }
 
-      const container = document.querySelector(SELECTORS[type].container);
+      const container = this.getContainer(type);
       if (container) {
         container.style.setProperty("display", "flex", "important");
         container.style.setProperty("flex-direction", "column", "important");
@@ -1158,7 +1363,13 @@
       }
 
       State.activeSort = "rev";
+      this.saveStateToStorage(type, data.map((d) => d.id).filter(Boolean));
       this.updateSortButtons();
+      if (State.searchQuery || State.timeFilterSeconds > 0) {
+        this.reapplyVisibilityFilters(type, true);
+      } else {
+        this.updateStats(type);
+      }
       this.showToast("✓ Orden invertido");
       this.stopContinuousReorder();
       this.startContinuousReorder(type);
@@ -1177,7 +1388,7 @@
         if (d.id) videoMap.set(d.id, v);
       });
 
-      const container = document.querySelector(SELECTORS[type].container);
+      const container = this.getContainer(type);
       if (container) {
         container.style.setProperty("display", "flex", "important");
         container.style.setProperty("flex-direction", "column", "important");
@@ -1214,7 +1425,12 @@
       const maxSeconds = parseTimeInput(raw);
 
       if (maxSeconds <= 0) {
-        this.clearTimeFilter();
+        if (State.timeFilterSeconds > 0) {
+          this.clearTimeFilter();
+          if (!silent) this.showToast("✓ Filtro de duración quitado");
+        } else if (!silent) {
+          this.showToast("ℹ Indica tiempo > 00:00:00 (ej: 00:10:00)");
+        }
         return;
       }
 
@@ -1226,16 +1442,6 @@
 
       this.reapplyVisibilityFilters(type);
       if (!silent) this.showToast(`✓ Vídeos < ${formatHumanTime(maxSeconds)}`);
-
-      if (State.lastPlaylistId) {
-        const k = STORAGE_KEY_PREFIX + State.lastPlaylistId;
-        safeStorage.get([k], (r) => {
-          const d = r[k] || {};
-          d.filterSeconds = maxSeconds;
-          d.filterRaw = raw;
-          safeStorage.set({ [k]: d });
-        });
-      }
     }
 
     clearTimeFilter() {
@@ -1245,19 +1451,8 @@
       if (clearBtn) clearBtn.style.display = "none";
 
       State.timeFilterSeconds = 0;
-      const t = State.pageType;
+      const t = State.pageType || getPageType();
       if (t) this.reapplyVisibilityFilters(t);
-
-      if (State.lastPlaylistId) {
-        const k = STORAGE_KEY_PREFIX + State.lastPlaylistId;
-        safeStorage.get([k], (r) => {
-          if (r[k]) {
-            r[k].filterSeconds = null;
-            r[k].filterRaw = null;
-            safeStorage.set({ [k]: r[k] });
-          }
-        });
-      }
     }
 
     /**
@@ -1267,7 +1462,8 @@
      */
     reapplyVisibilityFilters(type, silent = false) {
       const els = this.getVideoElements(type);
-      const query = (State.searchQuery || "").trim().toLowerCase();
+      const rawQuery = (State.searchQuery || "").trim();
+      const query = normalizeText(rawQuery);
       const maxSeconds = State.timeFilterSeconds || 0;
 
       let visibleCount = 0;
@@ -1277,7 +1473,7 @@
         let matchDuration = true;
 
         if (query) {
-          const itemTitle = (d.title || "").toLowerCase();
+          const itemTitle = normalizeText(d.title || "");
           matchSearch = itemTitle.includes(query);
         }
 
@@ -1295,8 +1491,8 @@
         }
       });
 
-      // Manejo de estado vacío / aviso visual en el contenedor
-      const container = document.querySelector(SELECTORS[type]?.container);
+      // Manejo de estado vacío / aviso visual compatible con TrustedHTML (sin innerHTML)
+      const container = this.getContainer(type);
       let emptyNotice = document.getElementById("yts-no-results");
 
       if (
@@ -1306,20 +1502,28 @@
         els.length > 0
       ) {
         if (!emptyNotice) {
-          emptyNotice = document.createElement("div");
-          emptyNotice.id = "yts-no-results";
-          emptyNotice.className = "yts-empty-state";
+          emptyNotice = el("div", {
+            id: "yts-no-results",
+            className: "yts-empty-state",
+          });
           container.appendChild(emptyNotice);
         }
-        emptyNotice.innerHTML = `
-          <div class="yts-empty-icon">🔍</div>
-          <div class="yts-empty-title">No se encontraron vídeos</div>
-          <div class="yts-empty-desc">${
-            query
-              ? `No hay vídeos que coincidan con "${escapeHtml(query)}"`
-              : "Ningún vídeo cumple con el filtro de tiempo"
-          }</div>
-        `;
+        emptyNotice.textContent = "";
+        emptyNotice.appendChild(
+          el("div", { className: "yts-empty-icon" }, ["🔍"]),
+        );
+        emptyNotice.appendChild(
+          el("div", { className: "yts-empty-title" }, [
+            "No se encontraron vídeos",
+          ]),
+        );
+        emptyNotice.appendChild(
+          el("div", { className: "yts-empty-desc" }, [
+            rawQuery
+              ? `No hay vídeos que coincidan con "${rawQuery}"`
+              : "Ningún vídeo cumple con el filtro de tiempo",
+          ]),
+        );
         emptyNotice.style.setProperty("display", "flex", "important");
       } else if (emptyNotice) {
         emptyNotice.remove();
@@ -1327,14 +1531,8 @@
 
       this.updateStats(type);
 
-      // Guardar búsqueda activa
-      if (State.lastPlaylistId) {
-        const k = STORAGE_KEY_PREFIX + State.lastPlaylistId;
-        safeStorage.get([k], (r) => {
-          const d = r[k] || {};
-          d.searchQuery = query || null;
-          safeStorage.set({ [k]: d });
-        });
+      if (!silent) {
+        this.saveStateToStorage(type);
       }
     }
 
@@ -1342,9 +1540,7 @@
 
     async triggerAutoLoad(type) {
       if (State.autoLoading) return;
-      const initialCount = this.getVideoElements(type).length;
-      // Si ya no hay spinner de continuación, la lista ya está completa
-      const container = document.querySelector(SELECTORS[type]?.container);
+      const container = this.getContainer(type);
       const continuation = container?.querySelector(
         SELECTORS[type]?.continuation,
       );
@@ -1355,47 +1551,97 @@
     }
 
     async loadAll(type, isAuto = false) {
-      if (State.autoLoading) return;
-      State.autoLoading = true;
+      if (State.autoLoading) {
+        if (!isAuto) {
+          State.cancelLoad = true;
+          const btn = document.getElementById("yt-load");
+          if (btn) btn.textContent = "Deteniendo…";
+        }
+        return;
+      }
+      const startPid = State.lastPlaylistId;
+      const container = this.getContainer(type);
+      const initialCount = this.getVideoElements(type).length;
+      const hasContinuation = !!container?.querySelector(
+        SELECTORS[type]?.continuation,
+      );
 
+      if (!hasContinuation) {
+        if (!isAuto) {
+          this.updateStats(type);
+          this.showToast(`✓ Todos los vídeos ya cargados (${initialCount})`);
+        }
+        return;
+      }
+
+      State.autoLoading = true;
+      State.cancelLoad = false;
       const btn = document.getElementById("yt-load");
       if (btn) {
-        btn.disabled = true;
-        btn.textContent = isAuto ? "Cargando lista…" : "Cargando…";
+        btn.disabled = false;
+        btn.textContent = `⏹ Parar (${initialCount})`;
       }
 
-      let prev = 0,
+      let prev = initialCount,
         stable = 0;
-      // Para auto-load usamos un límite seguro de 80 scrolls (~400 vídeos)
       const maxAttempts = isAuto ? 80 : CONFIG.maxScrollAttempts;
 
-      for (let i = 0; i < maxAttempts && stable < 3; i++) {
-        const curr = this.getVideoElements(type).length;
-        window.scrollTo(0, document.documentElement.scrollHeight);
-        await new Promise((r) => setTimeout(r, CONFIG.scrollDelay));
-        if (curr === prev) stable++;
-        else stable = 0;
-        prev = curr;
-      }
+      try {
+        for (let i = 0; i < maxAttempts && stable < 3; i++) {
+          if (State.cancelLoad || State.lastPlaylistId !== startPid) break;
+          const activeContainer = this.getContainer(type);
+          if (type === "watch" && activeContainer) {
+            activeContainer.scrollTop = activeContainer.scrollHeight;
+          } else {
+            window.scrollTo(0, document.documentElement.scrollHeight);
+          }
+          await new Promise((r) => setTimeout(r, CONFIG.scrollDelay));
+          if (State.cancelLoad || State.lastPlaylistId !== startPid) break;
 
-      State.autoLoading = false;
+          const curr = this.getVideoElements(type).length;
+          if (btn) btn.textContent = `⏹ Parar (${curr})`;
+          this.updateStats(type);
 
-      if (btn) {
-        btn.textContent = "⬇ Cargar todo";
-        btn.disabled = false;
-      }
-      this.updateStats(type);
+          const stillHasCont = !!this.getContainer(type)?.querySelector(
+            SELECTORS[type]?.continuation,
+          );
+          if (!stillHasCont) {
+            prev = curr;
+            break;
+          }
+          if (curr === prev) stable++;
+          else stable = 0;
+          prev = curr;
+        }
 
-      // Si teníamos orden activo o filtros activos, reaplicar a los elementos recién descargados
-      if (State.orderMap && State.activeSort) {
-        this.applyOrderToCurrentElements(type);
-      }
-      if (State.searchQuery || State.timeFilterSeconds > 0) {
-        this.reapplyVisibilityFilters(type, true);
-      }
+        if (State.lastPlaylistId !== startPid) return;
+        this.updateStats(type);
 
-      this.showToast(`✓ ${prev} vídeos listos`);
-      window.scrollTo({ top: 0, behavior: "smooth" });
+        if (State.orderMap && State.activeSort) {
+          this.applyOrderToCurrentElements(type);
+        }
+        if (State.searchQuery || State.timeFilterSeconds > 0) {
+          this.reapplyVisibilityFilters(type, true);
+        }
+
+        this.showToast(
+          State.cancelLoad
+            ? `⏹ Carga detenida (${prev} vídeos)`
+            : `✓ ${prev} vídeos listos`,
+        );
+        if (type === "watch" && container) {
+          container.scrollTop = 0;
+        } else {
+          window.scrollTo({ top: 0, behavior: "smooth" });
+        }
+      } finally {
+        State.autoLoading = false;
+        State.cancelLoad = false;
+        if (btn) {
+          btn.textContent = "⬇ Cargar todo";
+          btn.disabled = false;
+        }
+      }
     }
 
     // ── Stats ───────────────────────────────────────────
@@ -1443,38 +1689,52 @@
       if (!header) return;
 
       let drag = false,
+        moved = false,
         sx,
         sy,
         il,
         it;
 
       header.addEventListener("mousedown", (e) => {
-        if (e.target.closest("button")) return;
+        if (e.target.closest("button") && !panel.classList.contains("collapsed"))
+          return;
         e.preventDefault();
         drag = true;
+        moved = false;
         const r = panel.getBoundingClientRect();
         il = r.left;
         it = r.top;
         sx = e.clientX;
         sy = e.clientY;
-        panel.style.bottom = "auto";
-        panel.style.right = "auto";
         document.addEventListener("mousemove", mv);
         document.addEventListener("mouseup", up);
       });
 
       const mv = (e) => {
         if (!drag) return;
-        panel.style.left = `${Math.max(0, il + (e.clientX - sx))}px`;
-        panel.style.top = `${Math.max(0, it + (e.clientY - sy))}px`;
+        const dx = e.clientX - sx;
+        const dy = e.clientY - sy;
+        if (!moved && Math.hypot(dx, dy) > 4) {
+          moved = true;
+          panel.style.bottom = "auto";
+          panel.style.right = "auto";
+        }
+        if (moved) {
+          const maxLeft = Math.max(0, window.innerWidth - panel.offsetWidth);
+          const maxTop = Math.max(0, window.innerHeight - panel.offsetHeight);
+          panel.style.left = `${Math.min(maxLeft, Math.max(0, il + dx))}px`;
+          panel.style.top = `${Math.min(maxTop, Math.max(0, it + dy))}px`;
+        }
       };
       const up = () => {
         drag = false;
         document.removeEventListener("mousemove", mv);
         document.removeEventListener("mouseup", up);
-        safeStorage.set({
-          [PANEL_POS_KEY]: { top: panel.style.top, left: panel.style.left },
-        });
+        if (moved) {
+          safeStorage.set({
+            [PANEL_POS_KEY]: { top: panel.style.top, left: panel.style.left },
+          });
+        }
       };
     }
 
