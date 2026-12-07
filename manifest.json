@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "YouTube Playlist Sorter",
   "short_name": "YT Sorter",
-  "version": "2.2.2",
+  "version": "2.2.3",
   "description": "Ordena y filtra playlists de YouTube por duración o título, con búsqueda instantánea, carga automática inteligente y Deshacer.",
   "permissions": ["storage"],
   "content_scripts": [

@@ -1,10 +1,10 @@
-// YouTube Playlist Sorter v5.3 — All Buttons Audited, Container/Duration/TrustedHTML/Reset Fixes
+// YouTube Playlist Sorter v5.4 — Sync Panel Injection, YouTube 2026 yt-lockup Support, Bulletproof SPA
 (function () {
   "use strict";
 
   const CONFIG = {
     scrollDelay: 1000,
-    maxScrollAttempts: 150,
+    maxScrollAttempts: 400,
     reorderInterval: 2500,
   };
 
@@ -295,15 +295,16 @@
     // ── Lifecycle ───────────────────────────────────────
 
     init() {
-      console.log("[YT Sorter] v5.3 Initialized");
+      console.log("[YT Sorter] v5.4 Initialized");
 
       const handleNav = () => {
         this._lastUrl = location.href;
         State.applied = false;
-        setTimeout(() => this.tick(), 300);
+        setTimeout(() => this.tick(), 250);
       };
 
       window.addEventListener("yt-navigate-finish", handleNav);
+      window.addEventListener("yt-page-data-updated", handleNav);
       window.addEventListener("popstate", handleNav);
 
       this.mutationObs = new MutationObserver(() => {
@@ -314,15 +315,17 @@
           return;
         }
         clearTimeout(this.debounceTimer);
-        this.debounceTimer = setTimeout(() => this.tick(), 400);
+        this.debounceTimer = setTimeout(() => this.tick(), 300);
       });
-      this.mutationObs.observe(document.body, {
-        childList: true,
-        subtree: true,
-      });
+      if (document.body) {
+        this.mutationObs.observe(document.body, {
+          childList: true,
+          subtree: true,
+        });
+      }
 
       this.tick();
-      setInterval(() => this.ensurePanelVisible(), 5000);
+      setInterval(() => this.ensurePanelVisible(), 2000);
 
       this.setupThemeAutoSync();
 
@@ -365,11 +368,20 @@
     }
 
     ensurePanelVisible() {
+      if (location.href !== this._lastUrl) {
+        this._lastUrl = location.href;
+        State.applied = false;
+        this.tick();
+        return;
+      }
       const p = document.getElementById("yt-sorter-panel");
-      if (!p) return;
       const onPlaylist = !!(
         getPageType() && new URLSearchParams(location.search).get("list")
       );
+      if (!p) {
+        if (onPlaylist) this.tick();
+        return;
+      }
       if (!onPlaylist) {
         p.classList.add("yts-hidden-outside");
         return;
@@ -379,10 +391,11 @@
       if (p.style.opacity === "0") p.style.opacity = "1";
       const r = p.getBoundingClientRect();
       if (
-        r.top < -50 ||
-        r.left < -50 ||
-        r.right > window.innerWidth + 50 ||
-        r.bottom > window.innerHeight + 50
+        r.width > 0 &&
+        (r.top < -50 ||
+          r.left < -50 ||
+          r.right > window.innerWidth + 50 ||
+          r.bottom > window.innerHeight + 50)
       ) {
         p.style.top = "auto";
         p.style.left = "auto";
@@ -662,29 +675,48 @@
     // ── Panel UI ────────────────────────────────────────
 
     injectPanel() {
+      if (!document.body) return;
       const existing = document.getElementById("yt-sorter-panel");
       if (existing) {
         existing.classList.remove("yts-hidden-outside");
         return;
       }
-      let pos = { top: "auto", left: "auto", bottom: "24px", right: "24px" };
+      const defaultPos = {
+        top: "auto",
+        left: "auto",
+        bottom: "24px",
+        right: "24px",
+      };
+      this.currentTheme = this.detectYouTubeTheme();
+      State.autoLoadEnabled = true;
+      this.renderPanel(defaultPos);
+
       safeStorage.get(
         [PANEL_POS_KEY, PANEL_THEME_KEY, "yt_collapsed", AUTOLOAD_KEY],
         (r) => {
-          if (document.getElementById("yt-sorter-panel")) return;
+          const panel = document.getElementById("yt-sorter-panel");
+          if (!panel) return;
           if (r[PANEL_POS_KEY] && r[PANEL_POS_KEY].top && r[PANEL_POS_KEY].left) {
-            pos = {
-              ...pos,
-              ...r[PANEL_POS_KEY],
-              bottom: "auto",
-              right: "auto",
-            };
+            panel.style.top = r[PANEL_POS_KEY].top;
+            panel.style.left = r[PANEL_POS_KEY].left;
+            panel.style.bottom = "auto";
+            panel.style.right = "auto";
           }
-          this.currentTheme = r[PANEL_THEME_KEY] || this.detectYouTubeTheme();
-          this.panelCollapsed = !!r.yt_collapsed;
-          State.autoLoadEnabled =
-            r[AUTOLOAD_KEY] !== undefined ? !!r[AUTOLOAD_KEY] : true;
-          this.renderPanel(pos);
+          if (r[PANEL_THEME_KEY]) {
+            this.applyTheme(r[PANEL_THEME_KEY], false);
+          }
+          if (r.yt_collapsed !== undefined) {
+            this.panelCollapsed = !!r.yt_collapsed;
+            panel.classList.toggle("collapsed", this.panelCollapsed);
+            const minBtn = document.getElementById("yt-min");
+            if (minBtn) minBtn.textContent = this.panelCollapsed ? "⇅" : "−";
+          }
+          if (r[AUTOLOAD_KEY] !== undefined) {
+            State.autoLoadEnabled = !!r[AUTOLOAD_KEY];
+            const cb = document.getElementById("yt-autoload-toggle");
+            if (cb) cb.checked = State.autoLoadEnabled;
+          }
+          this.ensurePanelVisible();
         },
       );
     }
@@ -1578,12 +1610,25 @@
 
     // ── Load All & Auto-Load ───────────────────────────
 
+    findContinuation(type, container) {
+      if (!container) return null;
+      return (
+        container.querySelector(SELECTORS[type]?.continuation) ||
+        container.parentElement?.querySelector(SELECTORS[type]?.continuation) ||
+        (type === "playlist"
+          ? container
+              .closest(
+                "ytd-section-list-renderer, yt-section-list-renderer, ytd-two-column-browse-results-renderer",
+              )
+              ?.querySelector(SELECTORS[type]?.continuation) || null
+          : null)
+      );
+    }
+
     async triggerAutoLoad(type) {
       if (State.autoLoading) return;
       const container = this.getContainer(type);
-      const continuation = container?.querySelector(
-        SELECTORS[type]?.continuation,
-      );
+      const continuation = this.findContinuation(type, container);
       if (!continuation) return;
 
       console.log("[YT Sorter] Starting Auto-Load…");
@@ -1602,14 +1647,12 @@
       const startPid = State.lastPlaylistId;
       const container = this.getContainer(type);
       const initialCount = this.getVideoElements(type).length;
-      const hasContinuation = !!container?.querySelector(
-        SELECTORS[type]?.continuation,
-      );
+      const initialCont = this.findContinuation(type, container);
 
-      if (!hasContinuation) {
+      if (!initialCont) {
         if (!isAuto) {
           this.updateStats(type);
-          this.showToast(`✓ Todos los vídeos ya cargados (${initialCount})`);
+          this.showToast(`✓ Lista completa (${initialCount} vídeos)`);
         }
         return;
       }
@@ -1623,18 +1666,40 @@
       }
 
       let prev = initialCount,
-        stable = 0;
-      const maxAttempts = isAuto ? 80 : CONFIG.maxScrollAttempts;
+        stable = 0,
+        finishedNaturally = false;
+      const maxAttempts = isAuto ? 250 : CONFIG.maxScrollAttempts;
+      const maxStable = 8;
 
       try {
-        for (let i = 0; i < maxAttempts && stable < 3; i++) {
+        for (let i = 0; i < maxAttempts && stable < maxStable; i++) {
           if (State.cancelLoad || State.lastPlaylistId !== startPid) break;
           const activeContainer = this.getContainer(type);
+          const cont = this.findContinuation(type, activeContainer);
+          if (cont && cont.style?.order !== "999999") {
+            cont.style.setProperty("order", "999999", "important");
+          }
+
           if (type === "watch" && activeContainer) {
+            if (stable >= 2) {
+              activeContainer.scrollTop = Math.max(
+                0,
+                activeContainer.scrollTop - 250,
+              );
+              await new Promise((r) => setTimeout(r, 120));
+            }
             activeContainer.scrollTop = activeContainer.scrollHeight;
           } else {
+            if (stable >= 2 && typeof window.scrollBy === "function") {
+              window.scrollBy(0, -350);
+              await new Promise((r) => setTimeout(r, 150));
+            }
+            if (cont && typeof cont.scrollIntoView === "function") {
+              cont.scrollIntoView({ behavior: "instant", block: "center" });
+            }
             window.scrollTo(0, document.documentElement.scrollHeight);
           }
+
           await new Promise((r) => setTimeout(r, CONFIG.scrollDelay));
           if (State.cancelLoad || State.lastPlaylistId !== startPid) break;
 
@@ -1642,11 +1707,13 @@
           if (btn) btn.textContent = `⏹ Parar (${curr})`;
           this.updateStats(type);
 
-          const stillHasCont = !!this.getContainer(type)?.querySelector(
-            SELECTORS[type]?.continuation,
+          const stillHasCont = !!this.findContinuation(
+            type,
+            this.getContainer(type),
           );
           if (!stillHasCont) {
             prev = curr;
+            finishedNaturally = true;
             break;
           }
           if (curr === prev) stable++;
@@ -1664,11 +1731,16 @@
           this.reapplyVisibilityFilters(type, true);
         }
 
-        this.showToast(
-          State.cancelLoad
-            ? `⏹ Carga detenida (${prev} vídeos)`
-            : `✓ ${prev} vídeos listos`,
-        );
+        if (State.cancelLoad) {
+          this.showToast(`⏹ Carga detenida (${prev} vídeos)`);
+        } else if (finishedNaturally) {
+          this.showToast(`✓ Lista completa (${prev} vídeos disponibles)`);
+        } else {
+          this.showToast(
+            `⚠ Pausado en ${prev} vídeos (pulsa Cargar todo para seguir)`,
+          );
+        }
+
         if (type === "watch" && container) {
           container.scrollTop = 0;
         } else {
