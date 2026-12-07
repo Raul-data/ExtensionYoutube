@@ -3,7 +3,7 @@
 Una extensión moderna, ligera y minimalista para Google Chrome que se integra de forma 100% nativa con YouTube para ordenar, filtrar y explorar cualquier lista de reproducción o cola de reproducción por duración, título alfabético o palabras clave.
 
 ![Chrome Extension](https://img.shields.io/badge/Manifest-V3-red?style=flat-square)
-![Version](https://img.shields.io/badge/Version-2.2.3-blue?style=flat-square)
+![Version](https://img.shields.io/badge/Version-2.2.4-blue?style=flat-square)
 ![License](https://img.shields.io/badge/License-MIT-green?style=flat-square)
 
 ---

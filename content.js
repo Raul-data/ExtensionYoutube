@@ -1,4 +1,4 @@
-// YouTube Playlist Sorter v5.4 — Sync Panel Injection, YouTube 2026 yt-lockup Support, Bulletproof SPA
+// YouTube Playlist Sorter v5.5 — WeakMap Cache, Fast 2000+ Video Load, Bulletproof SPA & YouTube 2026 DOM
 (function () {
   "use strict";
 
@@ -288,21 +288,29 @@
       this.panelCollapsed = false;
       this.mutationObs = null;
       this.debounceTimer = null;
+      this.searchDebounce = null;
       this.themeObs = null;
       this._lastUrl = location.href;
+      this.dataCache = new WeakMap();
     }
 
     // ── Lifecycle ───────────────────────────────────────
 
     init() {
-      console.log("[YT Sorter] v5.4 Initialized");
+      console.log("[YT Sorter] v5.5 Initialized");
+
+      const handleStartNav = () => {
+        if (State.autoLoading) State.cancelLoad = true;
+      };
 
       const handleNav = () => {
         this._lastUrl = location.href;
         State.applied = false;
-        setTimeout(() => this.tick(), 250);
+        setTimeout(() => this.tick(), 60);
+        setTimeout(() => this.tick(), 400);
       };
 
+      window.addEventListener("yt-navigate-start", handleStartNav);
       window.addEventListener("yt-navigate-finish", handleNav);
       window.addEventListener("yt-page-data-updated", handleNav);
       window.addEventListener("popstate", handleNav);
@@ -325,7 +333,7 @@
       }
 
       this.tick();
-      setInterval(() => this.ensurePanelVisible(), 2000);
+      setInterval(() => this.ensurePanelVisible(), 1500);
 
       this.setupThemeAutoSync();
 
@@ -403,6 +411,21 @@
         p.style.right = "24px";
         safeStorage.remove(PANEL_POS_KEY);
       }
+
+      // Si YouTube terminó de hidratar o cambió los vídeos tras una transición SPA, resincronizar stats/orden
+      const t = State.pageType || getPageType();
+      if (t && !State.autoLoading && !State.sorting) {
+        const curEls = this.getVideoElements(t);
+        if (
+          curEls.length > 0 &&
+          !State.searchQuery &&
+          State.timeFilterSeconds === 0 &&
+          curEls.length !== State.itemCount
+        ) {
+          this.updateStats(t);
+          if (State.orderMap?.size) this.applyOrderToCurrentElements(t);
+        }
+      }
     }
 
     tick() {
@@ -437,9 +460,14 @@
       this.checkAndApplySavedOrder(playlistId, pageType);
       this.updateStats(pageType);
 
-      // Si la carga automática está activa, iniciarla de forma segura
+      // Esperar a que la página termine de asentarse antes de iniciar auto-load
       if (State.autoLoadEnabled && !State.autoLoading) {
-        setTimeout(() => this.triggerAutoLoad(pageType), 600);
+        const expectedPid = playlistId;
+        setTimeout(() => {
+          if (State.lastPlaylistId === expectedPid && State.autoLoadEnabled) {
+            this.triggerAutoLoad(pageType);
+          }
+        }, 1500);
       }
     }
 
@@ -448,7 +476,7 @@
     startContinuousReorder(type) {
       if (State.reorderTimer) return;
       State.reorderTimer = setInterval(() => {
-        if (State.orderMap?.size && !State.sorting) {
+        if (State.orderMap?.size && !State.sorting && !State.autoLoading) {
           this.applyOrderToCurrentElements(type);
         }
       }, CONFIG.reorderInterval);
@@ -696,9 +724,11 @@
         (r) => {
           const panel = document.getElementById("yt-sorter-panel");
           if (!panel) return;
-          if (r[PANEL_POS_KEY] && r[PANEL_POS_KEY].top && r[PANEL_POS_KEY].left) {
-            panel.style.top = r[PANEL_POS_KEY].top;
-            panel.style.left = r[PANEL_POS_KEY].left;
+          const posCfg = r[PANEL_POS_KEY];
+          const pxRegex = /^\d+(\.\d+)?px$/;
+          if (posCfg && pxRegex.test(posCfg.top) && pxRegex.test(posCfg.left)) {
+            panel.style.top = posCfg.top;
+            panel.style.left = posCfg.left;
             panel.style.bottom = "auto";
             panel.style.right = "auto";
           }
@@ -1100,8 +1130,16 @@
           const val = searchInput.value;
           State.searchQuery = val.trim().toLowerCase();
           if (searchClear) searchClear.style.display = val ? "flex" : "none";
-          const t = State.pageType || getPageType();
-          if (t) this.reapplyVisibilityFilters(t);
+          clearTimeout(this.searchDebounce);
+          const runFilter = () => {
+            const t = State.pageType || getPageType();
+            if (t) this.reapplyVisibilityFilters(t);
+          };
+          if (this.getVideoElements(State.pageType || "playlist").length > 250) {
+            this.searchDebounce = setTimeout(runFilter, 120);
+          } else {
+            runFilter();
+          }
         });
 
         searchInput.addEventListener("keydown", (e) => {
@@ -1165,10 +1203,33 @@
 
     // ── Video Data ──────────────────────────────────────
 
+    getActiveBrowseRoot() {
+      const browses = Array.from(document.querySelectorAll("ytd-browse"));
+      if (!browses.length) return document;
+      const active =
+        browses.find(
+          (b) =>
+            !b.hasAttribute("hidden") &&
+            b.getAttribute("page-subtype") === "playlist",
+        ) ||
+        browses.find(
+          (b) => !b.hasAttribute("hidden") && b.getAttribute("role") === "main",
+        ) ||
+        browses.find((b) => !b.hasAttribute("hidden"));
+      if (!active) return null;
+      // Si YouTube sigue mostrando temporalmente el canal/inicio durante la transición SPA, esperar
+      const subtype = active.getAttribute("page-subtype");
+      if (subtype && subtype !== "playlist") return null;
+      return active;
+    }
+
     getContainer(type) {
       if (type === "playlist") {
-        // 1. Clásico: ytd-playlist-video-list-renderer #contents
-        const listRenderers = document.querySelectorAll(
+        const root = this.getActiveBrowseRoot();
+        if (!root) return null;
+
+        // 1. Clásico: ytd-playlist-video-list-renderer #contents dentro de la vista activa
+        const listRenderers = root.querySelectorAll(
           "ytd-playlist-video-list-renderer #contents",
         );
         for (const c of listRenderers) {
@@ -1178,14 +1239,14 @@
             return c;
           }
         }
-        // 2. Moderno 2026: yt-lockup-view-model dentro de yt-item-section-renderer / #primary
-        const firstItem = document.querySelector(
-          "ytd-playlist-video-list-renderer ytd-playlist-video-renderer, ytd-two-column-browse-results-renderer #primary yt-lockup-view-model, ytd-browse yt-lockup-view-model",
+        // 2. Moderno 2026: yt-lockup-view-model dentro de la vista activa (nunca tabs ocultos en caché)
+        const firstItem = root.querySelector(
+          "ytd-playlist-video-list-renderer ytd-playlist-video-renderer, ytd-two-column-browse-results-renderer #primary yt-lockup-view-model, yt-lockup-view-model",
         );
         if (firstItem) {
           return firstItem.closest("#contents") || firstItem.parentElement;
         }
-        return document.querySelector(SELECTORS.playlist.container);
+        return root.querySelector(SELECTORS.playlist.container);
       }
 
       if (type === "watch") {
@@ -1235,20 +1296,32 @@
     }
 
     extractData(v, type) {
-      let dur = 0;
+      const cached = this.dataCache.get(v);
+      if (
+        cached &&
+        cached.id &&
+        cached.title &&
+        (cached.dur > 0 || cached.durChecks >= 2)
+      ) {
+        return { el: v, dur: cached.dur, title: cached.title, id: cached.id };
+      }
+
+      let dur = cached?.dur || 0;
       const sel = SELECTORS[type];
 
-      for (const s of sel.duration) {
-        const n = v.querySelector(s);
-        if (n) {
-          const txt =
-            n.textContent?.trim() || n.getAttribute("aria-label")?.trim();
-          dur = parseDuration(txt);
-          if (dur > 0) break;
+      if (dur === 0) {
+        for (const s of sel.duration) {
+          const n = v.querySelector(s);
+          if (n) {
+            const txt =
+              n.textContent?.trim() || n.getAttribute("aria-label")?.trim();
+            dur = parseDuration(txt);
+            if (dur > 0) break;
+          }
         }
       }
 
-      if (dur === 0) {
+      if (dur === 0 && (!cached || cached.durChecks < 2)) {
         const allSpans = v.querySelectorAll(
           "ytd-thumbnail span, ytd-thumbnail-overlay-time-status-renderer, badge-shape, span[aria-label], a[aria-label]",
         );
@@ -1259,46 +1332,52 @@
         }
       }
 
-      let title = "";
-      const titleEl =
-        v.querySelector(sel.title) ||
-        v.querySelector(
-          "#video-title, span#video-title, a#video-title, yt-formatted-string#video-title, .yt-lockup-view-model__title, .yt-lockup-metadata-view-model-wiz__title, .yt-lockup-metadata-view-model__title, h3 a, h3",
-        );
-      if (titleEl) {
-        title =
-          titleEl.getAttribute("title")?.trim() ||
-          titleEl.textContent?.trim() ||
-          titleEl.getAttribute("aria-label")?.trim() ||
-          "";
-      }
+      let title = cached?.title || "";
       if (!title) {
-        const link = v.querySelector(
-          "a[href*='watch?v='], a[href*='/shorts/'], a#thumbnail",
-        );
-        if (link) {
+        const titleEl =
+          v.querySelector(sel.title) ||
+          v.querySelector(
+            "#video-title, span#video-title, a#video-title, yt-formatted-string#video-title, .yt-lockup-view-model__title, .yt-lockup-metadata-view-model-wiz__title, .yt-lockup-metadata-view-model__title, h3 a, h3",
+          );
+        if (titleEl) {
           title =
-            link.getAttribute("title")?.trim() ||
-            link.getAttribute("aria-label")?.trim() ||
+            titleEl.getAttribute("title")?.trim() ||
+            titleEl.textContent?.trim() ||
+            titleEl.getAttribute("aria-label")?.trim() ||
             "";
         }
-      }
-
-      let vid = null;
-      const links = v.querySelectorAll("a[href]");
-      for (const a of links) {
-        const href = a.href || a.getAttribute("href") || "";
-        if (href.includes("v=")) {
-          vid = href.split("v=")[1].split(/[&#]/)[0];
-          break;
-        }
-        if (href.includes("/shorts/")) {
-          vid = href.split("/shorts/")[1].split(/[?#&]/)[0];
-          break;
+        if (!title) {
+          const link = v.querySelector(
+            "a[href*='watch?v='], a[href*='/shorts/'], a#thumbnail",
+          );
+          if (link) {
+            title =
+              link.getAttribute("title")?.trim() ||
+              link.getAttribute("aria-label")?.trim() ||
+              "";
+          }
         }
       }
-      if (!vid) vid = v.getAttribute("data-video-id");
 
+      let vid = cached?.id || null;
+      if (!vid) {
+        const links = v.querySelectorAll("a[href]");
+        for (const a of links) {
+          const href = a.href || a.getAttribute("href") || "";
+          if (href.includes("v=")) {
+            vid = href.split("v=")[1].split(/[&#]/)[0];
+            break;
+          }
+          if (href.includes("/shorts/")) {
+            vid = href.split("/shorts/")[1].split(/[?#&]/)[0];
+            break;
+          }
+        }
+        if (!vid) vid = v.getAttribute("data-video-id");
+      }
+
+      const durChecks = dur > 0 ? 2 : (cached?.durChecks || 0) + 1;
+      this.dataCache.set(v, { dur, title, id: vid, durChecks });
       return { el: v, dur, title, id: vid };
     }
 
@@ -1668,7 +1747,7 @@
       let prev = initialCount,
         stable = 0,
         finishedNaturally = false;
-      const maxAttempts = isAuto ? 250 : CONFIG.maxScrollAttempts;
+      const maxAttempts = isAuto ? 25 : CONFIG.maxScrollAttempts;
       const maxStable = 8;
 
       try {
@@ -1705,7 +1784,8 @@
 
           const curr = this.getVideoElements(type).length;
           if (btn) btn.textContent = `⏹ Parar (${curr})`;
-          this.updateStats(type);
+          const ec = document.getElementById("yt-count");
+          if (ec) ec.textContent = `Cargando: ${curr} vídeos…`;
 
           const stillHasCont = !!this.findContinuation(
             type,
@@ -1735,6 +1815,10 @@
           this.showToast(`⏹ Carga detenida (${prev} vídeos)`);
         } else if (finishedNaturally) {
           this.showToast(`✓ Lista completa (${prev} vídeos disponibles)`);
+        } else if (isAuto) {
+          this.showToast(
+            `✓ ${prev} vídeos listos (pulsa 'Cargar todo' para más)`,
+          );
         } else {
           this.showToast(
             `⚠ Pausado en ${prev} vídeos (pulsa Cargar todo para seguir)`,
